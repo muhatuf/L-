@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "last_updated": "2026-11-01T15:47:26.075117",
-    "total_events": 455,
+    "last_updated": "2026-11-08T15:54:13.797120",
+    "total_events": 459,
     "scraper_version": "2.1"
   },
   "events": [
@@ -6829,6 +6829,66 @@
       "organizer": "",
       "audience": "",
       "scraped_at": "2026-11-01T12:35:37.649562"
+    },
+    {
+      "id": "TFOFMANOR076V529C3R",
+      "title": "Concert : LH Festival de Chant Choral",
+      "detail_url": "https://www.lehavre-etretat-tourisme.com/fr/fiche/le-havre/concert-lh-festival-de-chant-choral_TFOFMANOR076V529C3R/",
+      "image_url": "https://cdt61.media.tourinsoft.eu/upload/Sans-titre-496.jpg?width=550",
+      "date": "",
+      "time": "",
+      "full_address": "Bureau d’information d’Etretat\nPlace Maurice Guillard – 76790 Étretat\nTél. 02 35 27 05 21",
+      "price": "Tarifs\nTarif de base : 25 € (Baignoires)\nTarif de base : 20 € (Parterre)\nTarif de base : 20 € (Paradis)\nTarif de base : 15 € (Balcon)",
+      "description": "",
+      "ticket_url": "",
+      "organizer": "",
+      "audience": "",
+      "scraped_at": "2026-11-08T12:41:45.756081"
+    },
+    {
+      "id": "TFOFMANOR076V529C1N",
+      "title": "Concert : Ju",
+      "detail_url": "https://www.lehavre-etretat-tourisme.com/fr/fiche/le-havre/concert-ju_TFOFMANOR076V529C1N/",
+      "image_url": "https://cdt61.media.tourinsoft.eu/upload/Sans-titre-1-4537.jpg?width=550",
+      "date": "",
+      "time": "",
+      "full_address": "Bureau d’information d’Etretat\nPlace Maurice Guillard – 76790 Étretat\nTél. 02 35 27 05 21",
+      "price": "",
+      "description": "",
+      "ticket_url": "",
+      "organizer": "",
+      "audience": "",
+      "scraped_at": "2026-11-08T12:41:45.966073"
+    },
+    {
+      "id": "TFOFMANOR076V527O0F",
+      "title": "[COMPLET] Apocalypse Metal Festival",
+      "detail_url": "https://www.lehavre-etretat-tourisme.com/fr/fiche/le-havre/complet-apocalypse-metal-festival_TFOFMANOR076V527O0F/",
+      "image_url": "https://cdt61.media.tourinsoft.eu/upload/Sans-titre-1-4098.jpg?width=550",
+      "date": "",
+      "time": "",
+      "full_address": "Bureau d’information d’Etretat\nPlace Maurice Guillard – 76790 Étretat\nTél. 02 35 27 05 21",
+      "price": "Tarifs\nTarif de base : 55 €\nTarif réduit : 49 €",
+      "description": "",
+      "ticket_url": "",
+      "organizer": "",
+      "audience": "",
+      "scraped_at": "2026-11-08T12:41:46.533353"
+    },
+    {
+      "id": "TFOFMANOR076V529C1L",
+      "title": "Concert : Blue Bird",
+      "detail_url": "https://www.lehavre-etretat-tourisme.com/fr/fiche/le-havre/concert-blue-bird_TFOFMANOR076V529C1L/",
+      "image_url": "https://cdt61.media.tourinsoft.eu/upload/Sans-titre-1-4536.jpg?width=550",
+      "date": "",
+      "time": "",
+      "full_address": "Bureau d’information d’Etretat\nPlace Maurice Guillard – 76790 Étretat\nTél. 02 35 27 05 21",
+      "price": "",
+      "description": "",
+      "ticket_url": "",
+      "organizer": "",
+      "audience": "",
+      "scraped_at": "2026-11-08T12:41:46.653214"
     }
   ]
 }
