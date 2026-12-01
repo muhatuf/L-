@@ -21,3 +21,7 @@ app/google-services.json
 
 # Kotlin compiler scratch output
 .kotlin/
+
+# Pipeline output (published to the data branch, never to master)
+site/
+__pycache__/

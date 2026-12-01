@@ -1,6 +1,0 @@
-# LH GO! scraper dependencies.
-# Selenium is deliberately gone: the tourism site is server-rendered, so plain
-# HTTP is enough (and removes the Chrome/ChromeDriver version coupling in CI).
-requests==2.32.3
-beautifulsoup4==4.12.3
-lxml==5.3.0

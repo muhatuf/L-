@@ -58,7 +58,8 @@ CATEGORIES: dict[str, str] = {
     "evenements-nautiques": "/agenda/a-ne-pas-manquer/evenements-nautiques/",
     "tout": "/agenda/tout-lagenda/",
 }
-DEFAULT_CATEGORIES = ["concerts"]
+DEFAULT_CATEGORIES = ["concerts", "expositions", "festivals", "spectacles",
+                      "vide-greniers", "evenements-nautiques"]
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -510,7 +511,9 @@ class LeHavreEventsScraper:
     # -- Orchestration ---------------------------------------------------- #
 
     def scrape(self, categories: Iterable[str], max_events: int | None = None,
-               details: bool = True) -> list[dict[str, Any]]:
+               details: bool = True,
+               known: dict[str, dict[str, Any]] | None = None,
+               reuse_hours: int = 24) -> list[dict[str, Any]]:
         collected: dict[str, dict[str, Any]] = {}
         for slug in categories:
             for ev in self.scrape_category(slug):
@@ -530,7 +533,28 @@ class LeHavreEventsScraper:
             events = events[:max_events]
 
         if details:
+            # Detail pages rarely change. Reuse what we fetched recently instead
+            # of hitting the tourism site for every event on every run.
+            known = known or {}
+            fresh_cutoff = datetime.now().timestamp() - reuse_hours * 3600
+            reused = 0
+            for ev in events:
+                prev = known.get(ev["id"])
+                try:
+                    seen = datetime.fromisoformat(prev["scraped_at"]).timestamp() if prev else 0
+                except (KeyError, ValueError):
+                    seen = 0
+                if prev and seen >= fresh_cutoff and prev.get("date_start"):
+                    keep_cat = ev["category"]
+                    ev.update({k: v for k, v in prev.items() if k != "category"})
+                    ev["category"] = keep_cat
+                    ev["_reused"] = True
+                    reused += 1
+            logger.info("Reusing details for %d/%d events seen in the last %dh",
+                        reused, len(events), reuse_hours)
             for i, ev in enumerate(events, 1):
+                if ev.pop("_reused", False):
+                    continue
                 logger.info("Detail %d/%d — %s", i, len(events), ev["title"][:60])
                 try:
                     self.enrich(ev)

@@ -1,0 +1,98 @@
+name: City data
+
+# Publishes everything the app reads to the `data` branch:
+#   pulse.json            hourly   weather, sea, tides, air, beach index, fuel, alerts, bikes, ferries
+#   events.json           6-hourly agenda from the tourist office
+#   places.json           daily    toilets, AEDs, parks, car parks, heritage trails…
+#   ferries.json          daily    Le Havre ↔ Portsmouth sailings
+#   transit/…             daily    LiA network + per-stop departures
+#
+# The app fetches https://raw.githubusercontent.com/<owner>/<repo>/data/<file>
+
+on:
+  schedule:
+    - cron: '7 * * * *'        # every hour, off the top of the hour to dodge the rush
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Rebuild everything'
+        type: boolean
+        default: true
+  push:
+    branches: [ master ]
+    paths:
+      - 'pipeline/**'
+      - '.github/workflows/city-data.yml'
+
+concurrency:
+  group: city-data
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the previous data
+        run: |
+          mkdir -p site
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth=1 origin data
+            git --work-tree=site checkout origin/data -- .
+            git reset -q
+          fi
+          ls -la site
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Decide what to rebuild
+        id: plan
+        run: |
+          HOUR=$(date -u +%H)
+          FULL="${{ github.event_name == 'push' || inputs.full == true }}"
+          ARGS="--pulse"
+          if [ "$FULL" = "true" ] || [ ! -f site/places.json ] || [ "$HOUR" = "02" ]; then
+            ARGS="$ARGS --places --transit"
+          fi
+          if [ "$FULL" = "true" ] || [ ! -f site/events.json ] || [ $((10#$HOUR % 6)) -eq 4 ]; then
+            ARGS="$ARGS --events"
+          fi
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "Running with: $ARGS"
+
+      - name: Build
+        run: python -m pipeline.build --out site ${{ steps.plan.outputs.args }}
+
+      - name: Publish to the data branch
+        run: |
+          cd site
+          git init -q -b data
+          git config user.name  "LH GO bot"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -q -m "City data $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+          echo "Published $(git ls-files | wc -l) files"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## City data"
+            echo "Ran: \`${{ steps.plan.outputs.args }}\`"
+            if [ -f site/manifest.json ]; then echo '```json'; cat site/manifest.json; echo '```'; fi
+            if [ -f site/pulse.json ]; then
+              python -c "import json;p=json.load(open('site/pulse.json'));print('Stale sources:', p.get('stale') or 'none')"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
