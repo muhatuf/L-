@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Firebase client config — holds the project id and Web API key.
+# This repo is public, so keep it local; re-download it from the Firebase
+# console (Project settings > Your apps) on any new machine.
+app/google-services.json
+
+# Kotlin compiler scratch output
+.kotlin/

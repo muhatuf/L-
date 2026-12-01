@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/navigation_home">
+
+    <fragment
+        android:id="@+id/navigation_home"
+        android:name="com.example.lhgo.HomeFragment"
+        android:label="Home"
+        tools:layout="@layout/fragment_home" />
+
+    <fragment
+        android:id="@+id/navigation_monuments_landmarks"
+        android:name="com.example.lhgo.MonumentsFragment"
+        android:label="Monuments &amp; Landmarks"
+        tools:layout="@layout/fragment_monuments" />
+
+    <fragment
+        android:id="@+id/navigation_events_tickets"
+        android:name="com.example.lhgo.EventsTicketsFragment"
+        android:label="Events &amp; Tickets"
+        tools:layout="@layout/fragment_events_tickets" />
+
+    <fragment
+        android:id="@+id/navigation_city_news"
+        android:name="com.example.lhgo.CityNewsFragment"
+        android:label="City &amp; News"
+        tools:layout="@layout/fragment_city_news" />
+
+    <fragment
+        android:id="@+id/navigation_discoverNearby"
+        android:name="com.example.lhgo.DiscoverNearbyFragment"
+        android:label="Discover Nearby"
+        tools:layout="@layout/fragment_discover_nearby" />
+
+    <fragment
+        android:id="@+id/storiesFragment"
+        android:name="com.example.lhgo.StoriesFragment"
+        android:label="Stories"
+        tools:layout="@layout/fragment_stories" >
+        <action
+            android:id="@+id/action_storiesFragment_to_addStoryFragment"
+            app:destination="@id/addStoryFragment"
+            app:enterAnim="@anim/nav_default_enter_anim"
+            app:exitAnim="@anim/nav_default_exit_anim"
+            app:popEnterAnim="@anim/nav_default_pop_enter_anim"
+            app:popExitAnim="@anim/nav_default_pop_exit_anim" />
+        <action
+            android:id="@+id/action_storiesFragment_to_storyDetailFragment"
+            app:destination="@id/storyDetailFragment"
+            app:enterAnim="@anim/nav_default_enter_anim"
+            app:exitAnim="@anim/nav_default_exit_anim"
+            app:popEnterAnim="@anim/nav_default_pop_enter_anim"
+            app:popExitAnim="@anim/nav_default_pop_exit_anim" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/navigation_favorites"
+        android:name="com.example.lhgo.FavoritesFragment"
+        android:label="Favorites"
+        tools:layout="@layout/fragment_favorites" />
+
+    <fragment
+        android:id="@+id/navigation_profile"
+        android:name="com.example.lhgo.ProfileFragment"
+        android:label="Profile"
+        tools:layout="@layout/fragment_profile" />
+
+    <fragment
+        android:id="@+id/addStoryFragment"
+        android:name="com.example.lhgo.AddStoryFragment"
+        android:label="Add Story"
+        tools:layout="@layout/fragment_add_story" />
+
+    <fragment
+        android:id="@+id/storyDetailFragment"
+        android:name="com.example.lhgo.StoryDetailFragment"
+        android:label="Story Details"
+        tools:layout="@layout/fragment_story_detail">
+        <argument
+            android:name="storyId"
+            app:argType="string" />
+    </fragment>
+
+</navigation>
