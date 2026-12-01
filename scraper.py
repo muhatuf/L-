@@ -1,817 +1,715 @@
+#!/usr/bin/env python3
+"""
+LH GO! — Le Havre events scraper.
+
+Scrapes the Le Havre / Etretat tourism agenda and writes a clean JSON feed
+that the Android app consumes directly from GitHub raw.
+
+Why this is a rewrite (v3.0):
+  The v2.1 scraper drove a headless Chrome through Selenium and looked for
+  dates in `DD/MM/YYYY` form inside `.date`-ish CSS classes. The site never
+  renders dates that way, so `date`, `time`, `description`, `ticket_url`,
+  `organizer` and `audience` came out empty on all 459 collected events.
+  Because `date` was always empty, the expiry filter and the date sort never
+  fired either, so the feed just accumulated dead events for 15 months.
+
+  The site turns out to be fully server-rendered: pagination is a plain
+  `?id1[currentPage]=N` query parameter and every detail page carries both a
+  `div.cat-ouverture` block with exact French dates/times and a JSON-LD
+  `PostalAddress`. So there is no need for a browser at all — plain HTTP is
+  faster, has no ChromeDriver version coupling, and runs anywhere.
+
+robots.txt compliance: /agenda/ and /fr/fiche/ are both allowed. The only
+disallowed agenda parameter is `?id1[geo]=`, which this scraper never uses.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import re
+import sys
+import time
+import unicodedata
+from datetime import date, datetime
+from typing import Any, Iterable
+from urllib.parse import urljoin
+
 import requests
 from bs4 import BeautifulSoup
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.chrome.options import Options
-from selenium.common.exceptions import TimeoutException, NoSuchElementException
-import re
-import time
-import json
-from urllib.parse import urljoin
-import logging
-from datetime import datetime, timedelta
-import os
-import sys
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-# Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger("lhgo.scraper")
+
+BASE_URL = "https://www.lehavre-etretat-tourisme.com"
+
+# Every agenda category the site publishes. Add a slug here to widen coverage —
+# nothing else needs to change.
+CATEGORIES: dict[str, str] = {
+    "concerts": "/agenda/a-ne-pas-manquer/concerts/",
+    "expositions": "/agenda/a-ne-pas-manquer/expositions/",
+    "festivals": "/agenda/a-ne-pas-manquer/festivals/",
+    "spectacles": "/agenda/a-ne-pas-manquer/spectacles/",
+    "vide-greniers": "/agenda/a-ne-pas-manquer/vide-greniers/",
+    "evenements-nautiques": "/agenda/a-ne-pas-manquer/evenements-nautiques/",
+    "tout": "/agenda/tout-lagenda/",
+}
+DEFAULT_CATEGORIES = ["concerts"]
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+# The listing uses abbreviations ("nov", "déc", "janv"), the detail pages use
+# full names ("novembre", "décembre"). Keys here are accent-stripped and
+# lowercased, so both forms resolve through the same table.
+MONTHS_FR: dict[str, int] = {
+    "janvier": 1, "janv": 1, "jan": 1,
+    "fevrier": 2, "fevr": 2, "fev": 2,
+    "mars": 3,
+    "avril": 4, "avr": 4,
+    "mai": 5,
+    "juin": 6,
+    "juillet": 7, "juil": 7, "jui": 7,
+    "aout": 8,
+    "septembre": 9, "sept": 9, "sep": 9,
+    "octobre": 10, "oct": 10,
+    "novembre": 11, "nov": 11,
+    "decembre": 12, "dec": 12,
+}
+
+STREET_WORDS = (
+    "rue", "avenue", "boulevard", "place", "route", "quai", "impasse",
+    "chemin", "allee", "square", "esplanade", "cours", "passage", "promenade",
+    "sente", "venelle", "parvis", "rond-point", "voie",
+)
+
+MONTH_RE = "|".join(sorted(MONTHS_FR, key=len, reverse=True))
+TIME_RE = r"(?:\s*(?:a|à)\s*(\d{1,2})\s*h\s*(\d{2})?)?"
 
 
-class LeHavreEventsScraper:
-    def __init__(self, headless=True, timeout=15):
-        self.base_url = "https://www.lehavre-etretat-tourisme.com"
-        self.events_url = f"{self.base_url}/agenda/a-ne-pas-manquer/concerts/"
-        self.timeout = timeout
-        self.headless = headless
-        self.driver = None
+def _strip_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
 
-    def _setup_driver(self):
-        """Setup Chrome WebDriver with appropriate options for automation"""
-        chrome_options = Options()
-        if self.headless:
-            chrome_options.add_argument("--headless")
-        chrome_options.add_argument("--no-sandbox")
-        chrome_options.add_argument("--disable-dev-shm-usage")
-        chrome_options.add_argument("--disable-gpu")
-        chrome_options.add_argument("--window-size=1920,1080")
-        chrome_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-        chrome_options.add_argument("--disable-extensions")
-        chrome_options.add_argument("--disable-plugins")
-        chrome_options.add_argument("--disable-images")  # Speed up scraping
 
-        self.driver = webdriver.Chrome(options=chrome_options)
-        self.driver.implicitly_wait(self.timeout)
+def _norm(text: str) -> str:
+    """Lowercase, accent-free, whitespace-collapsed — for pattern matching only."""
+    out = re.sub(r"\s+", " ", _strip_accents(text or "").lower()).strip()
+    # French writes the first of the month as "1er"; drop the ordinal so the
+    # day regexes below see a bare number.
+    return re.sub(r"\b(\d{1,2})\s*(?:er|ere|eme)\b", r"\1", out)
 
-    def _cleanup_driver(self):
-        """Clean up WebDriver resources"""
-        if self.driver:
-            self.driver.quit()
-            self.driver = None
 
-    def _is_event_expired(self, event_data):
-        """Check if an event is expired based on its date"""
-        try:
-            date_str = event_data.get('date', '')
-            if not date_str:
-                return False  # Keep events without dates
+def _clean(text: str | None) -> str:
+    return re.sub(r"\s+", " ", (text or "").replace("\xa0", " ")).strip()
 
-            # Parse French date format DD/MM/YYYY
-            if '/' in date_str:
-                parts = date_str.split('/')
-                if len(parts) == 3:
-                    day = int(parts[0])
-                    month = int(parts[1])
-                    year = int(parts[2])
-                    event_date = datetime(year, month, day)
 
-                    # Consider event expired if it's more than 1 day in the past
-                    return event_date < (datetime.now() - timedelta(days=1))
+def _month_number(token: str) -> int | None:
+    return MONTHS_FR.get(_norm(token).rstrip("."))
 
-            return False
-        except Exception as e:
-            logger.warning(f"Error checking event expiration: {e}")
-            return False
 
-    def _is_valid_address(self, text):
-        """Check if text looks like a valid address"""
-        if not text or len(text) < 10:
-            return False
+# --------------------------------------------------------------------------- #
+# Date parsing
+# --------------------------------------------------------------------------- #
 
-        text_lower = text.lower()
-
-        # Must contain typical French address components
-        street_indicators = ['rue', 'avenue', 'boulevard', 'place', 'route', 'allée', 'impasse', 'chemin', 'square']
-        has_street = any(indicator in text_lower for indicator in street_indicators)
-
-        # Must contain a 5-digit postal code
-        has_postal = re.search(r'\b\d{5}\b', text)
-
-        # Should contain "Le Havre" or similar city names in the region
-        cities = ['le havre', 'havre', 'etretat', 'montivilliers', 'gonfreville', 'harfleur']
-        has_city = any(city in text_lower for city in cities)
-
-        # Check for common address patterns
-        has_number = re.search(r'\b\d+\b', text)  # Street number
-
-        return (has_street or has_postal) and (has_postal or has_city) and len(text) < 200
-
-    def _extract_address_from_text(self, text):
-        """Extract address from a larger text block"""
-        if not text:
-            return None
-
-        # Split by common separators and check each part
-        parts = re.split(r'[;\n\r]', text)
-
-        for part in parts:
-            part = part.strip()
-            if self._is_valid_address(part):
-                return part
-
-        # If no part is valid, try to extract using patterns
-        patterns = [
-            r'([A-Za-zÀ-ÿ\s\-\']+\s*-\s*\d+[^-\n]*-\s*\d{5}\s+[A-Za-zÀ-ÿ\s\-\']+)',
-            r'(\d+\s+[A-Za-zÀ-ÿ\s\-\']+,?\s*\d{5}\s+[A-Za-zÀ-ÿ\s\-\']+)',
-        ]
-
-        for pattern in patterns:
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                return self._clean_address(match.group(1))
-
+def parse_fr_date(text: str) -> date | None:
+    """Parse a single French date such as '10 nov 2026' or '3 décembre 2026'."""
+    if not text:
+        return None
+    m = re.search(rf"(\d{{1,2}})\s*({MONTH_RE})\.?\s*(\d{{4}})", _norm(text))
+    if not m:
+        return None
+    month = _month_number(m.group(2))
+    if not month:
+        return None
+    try:
+        return date(int(m.group(3)), month, int(m.group(1)))
+    except ValueError:
         return None
 
-    def _clean_address(self, address):
-        """Clean and format address string"""
-        if not address:
+
+def parse_opening_line(line: str) -> dict[str, Any] | None:
+    """
+    Parse one line of the 'Ouvertures et horaires' block.
+
+    Handles the four shapes the site actually emits:
+        Le 03 décembre 2026 à 20h00
+        Le 06 décembre 2026
+        Du 10 novembre 2026 au 10 décembre 2026 à 20h00
+        Du 04 décembre 2026 au 06 décembre 2026
+    plus the compact range 'Du 4 au 6 décembre 2026'.
+    """
+    norm = _norm(line)
+    if not norm:
+        return None
+
+    def _time(h: str | None, mi: str | None) -> str:
+        if not h:
             return ""
-
-        # Remove extra spaces and clean up
-        address = re.sub(r'\s+', ' ', address.strip())
-
-        # Remove common prefixes that might be included
-        prefixes_to_remove = ['lieu:', 'adresse:', 'address:', 'où:']
-        for prefix in prefixes_to_remove:
-            if address.lower().startswith(prefix):
-                address = address[len(prefix):].strip()
-
-        return address
-
-    def _get_event_cards_with_selenium(self):
-        """Use Selenium to get event cards from the main page with multiple attempts to load more events"""
-        if not self.driver:
-            self._setup_driver()
-
-        try:
-            logger.info("Loading concerts page...")
-            self.driver.get(self.events_url)
-
-            # Wait for page to load completely
-            WebDriverWait(self.driver, self.timeout).until(
-                EC.presence_of_element_located((By.TAG_NAME, "body"))
-            )
-
-            # Try to load more events - multiple attempts with different selectors
-            max_attempts = 3
-            for attempt in range(max_attempts):
-                try:
-                    # Try different variations of the "load more" button
-                    button_selectors = [
-                        "//button[contains(., 'Plus de résultats')]",  # French version
-                        "//button[contains(., 'Voir plus')]",  # Alternative French
-                        "//button[contains(., 'Afficher plus')]",  # Another French variant
-                        "//button[contains(., 'View More')]",  # English version
-                        "//a[contains(., 'Plus de résultats')]",  # Sometimes it's an <a> tag
-                        "//div[contains(@class, 'load-more')]",  # Class-based approach
-                        "//*[contains(@class, 'btn-more')]"  # Another common class
-                    ]
-
-                    for selector in button_selectors:
-                        try:
-                            button = WebDriverWait(self.driver, 5).until(
-                                EC.element_to_be_clickable((By.XPATH, selector))
-                            )
-                            if button.is_displayed():
-                                # Scroll to the button smoothly
-                                self.driver.execute_script(
-                                    "arguments[0].scrollIntoView({behavior: 'smooth', block: 'center'});",
-                                    button
-                                )
-                                time.sleep(1)  # Small pause for scrolling
-
-                                # Click using JavaScript to avoid interception
-                                self.driver.execute_script("arguments[0].click();", button)
-
-                                # Wait for new content to load
-                                time.sleep(3)  # Wait for AJAX to complete
-                                WebDriverWait(self.driver, 10).until(
-                                    EC.presence_of_element_located((By.CSS_SELECTOR, "a[href*='/fiche/']")))
-
-                                logger.info(f"Successfully clicked 'View More' button (attempt {attempt + 1})")
-                                break  # Successfully clicked one button
-                        except:
-                            continue
-
-                except Exception as e:
-                    logger.debug(f"Attempt {attempt + 1} failed to find/click 'View More' button: {str(e)}")
-                    if attempt == max_attempts - 1:
-                        logger.info("No more attempts to find 'View More' button")
-                    time.sleep(2)  # Wait before next attempt
-
-            # Original event card scraping logic
-            event_selectors = [
-                'a[href*="/fiche/"]',  # Links containing /fiche/ in URL
-                '.event-card a',
-                '.card a',
-                'article a',
-                '.item a'
-            ]
-
-            event_links = []
-            for selector in event_selectors:
-                try:
-                    links = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                    if links:
-                        logger.info(f"Found {len(links)} potential event links with selector: {selector}")
-                        event_links = links
-                        break
-                except Exception as e:
-                    continue
-
-            if not event_links:
-                # Fallback: get all links that might be events
-                all_links = self.driver.find_elements(By.TAG_NAME, "a")
-                event_links = [link for link in all_links
-                               if link.get_attribute('href') and '/fiche/' in link.get_attribute('href')]
-                logger.info(f"Fallback: Found {len(event_links)} links with /fiche/ pattern")
-
-            # Extract basic info from each event card
-            events = []
-            for i, link in enumerate(event_links[:48]):  # Increased limit to 48
-                try:
-                    href = link.get_attribute('href')
-                    if not href or '/fiche/' not in href:
-                        continue
-
-                    # Get the parent element that contains the event info
-                    card_element = link
-                    for _ in range(3):  # Go up to 3 levels to find the card container
-                        parent = card_element.find_element(By.XPATH, "..")
-                        if parent.tag_name in ['article', 'div'] and ('card' in parent.get_attribute('class') or ''):
-                            card_element = parent
-                            break
-                        card_element = parent
-
-                    # Extract basic information from the card
-                    title = ""
-                    try:
-                        title_elem = card_element.find_element(By.CSS_SELECTOR, "h1, h2, h3, h4, .title, .heading")
-                        title = title_elem.text.strip()
-                    except:
-                        title = link.text.strip()
-
-                    # Extract image if available
-                    image_url = ""
-                    try:
-                        img_elem = card_element.find_element(By.TAG_NAME, "img")
-                        image_url = img_elem.get_attribute('src')
-                        if image_url and not image_url.startswith('http'):
-                            image_url = urljoin(self.base_url, image_url)
-                    except:
-                        pass
-
-                    # Extract ID from URL
-                    event_id = ""
-                    url_match = re.search(r'_([A-Z0-9]+)/?$', href)
-                    if url_match:
-                        event_id = url_match.group(1)
-
-                    event = {
-                        'id': event_id,
-                        'title': title,
-                        'detail_url': href,
-                        'image_url': image_url,
-                        'date': '',
-                        'time': '',
-                        'full_address': '',
-                        'price': '',
-                        'description': '',
-                        'ticket_url': '',
-                        'organizer': '',
-                        'audience': '',
-                        'scraped_at': datetime.now().isoformat()
-                    }
-
-                    if title:
-                        events.append(event)
-                        logger.info(f"Added event: {title}")
-
-                except Exception as e:
-                    logger.warning(f"Failed to parse event card {i}: {e}")
-                    continue
-
-            logger.info(f"Total events collected: {len(events)}")
-            return events
-
-        except Exception as e:
-            logger.error(f"Failed to get event cards: {e}")
-            return []
-
-    def _get_popup_details(self, event_url):
-        """Extract detailed information from event popup/detail page"""
-        try:
-            logger.info(f"Fetching popup details for: {event_url}")
-            self.driver.get(event_url)
-
-            # Wait for the page content to load
-            WebDriverWait(self.driver, self.timeout).until(
-                EC.presence_of_element_located((By.TAG_NAME, "body"))
-            )
-
-            # Give extra time for any dynamic content
-            time.sleep(3)
-
-            details = {}
-
-            # Enhanced address extraction with multiple strategies
-            try:
-                # Strategy 1: Look for specific Le Havre tourism site patterns
-                address_found = False
-
-                # Check for venue name followed by address pattern (like "Chez Lili - 2 Rue des Etoupières - 76600 LE HAVRE")
-                try:
-                    # Look for elements containing venue and address information
-                    all_elements = self.driver.find_elements(By.XPATH,
-                                                             "//*[contains(text(), 'Rue') or contains(text(), 'Avenue') or contains(text(), 'Boulevard') or contains(text(), 'Place') or contains(text(), 'Route')]")
-
-                    for elem in all_elements:
-                        text = elem.text.strip()
-                        # Look for pattern: Venue Name - Street Address - Postal Code City
-                        if (len(text) > 15 and
-                                (' - ' in text or '–' in text) and
-                                re.search(r'\d{5}', text) and
-                                any(street in text.lower() for street in
-                                    ['rue', 'avenue', 'boulevard', 'place', 'route', 'quai', 'impasse'])):
-                            details['full_address'] = text
-                            logger.info(f"Found address pattern 1: {text}")
-                            address_found = True
-                            break
-                except Exception as e:
-                    logger.debug(f"Address pattern 1 failed: {e}")
-
-                # Strategy 2: Look for structured address information
-                if not address_found:
-                    try:
-                        # Look for address in structured format
-                        address_selectors = [
-                            '.fiche-adresse',
-                            '.adresse',
-                            '.lieu',
-                            '.location',
-                            '.venue-address',
-                            '[class*="adresse"]',
-                            '[class*="lieu"]',
-                            '[class*="location"]'
-                        ]
-
-                        for selector in address_selectors:
-                            try:
-                                elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                                for elem in elements:
-                                    text = elem.text.strip()
-                                    if (len(text) > 10 and
-                                            re.search(r'\d{5}', text) and
-                                            any(street in text.lower() for street in
-                                                ['rue', 'avenue', 'boulevard', 'place', 'route'])):
-                                        details['full_address'] = text
-                                        logger.info(f"Found address with selector {selector}: {text}")
-                                        address_found = True
-                                        break
-                                if address_found:
-                                    break
-                            except:
-                                continue
-                    except Exception as e:
-                        logger.debug(f"Structured address search failed: {e}")
-
-                # Strategy 3: Look for address near title or in main content area
-                if not address_found:
-                    try:
-                        # Find the main content area
-                        main_content_selectors = [
-                            '.fiche-content',
-                            '.event-details',
-                            '.main-content',
-                            '.content',
-                            'main',
-                            '[role="main"]'
-                        ]
-
-                        for selector in main_content_selectors:
-                            try:
-                                content_area = self.driver.find_element(By.CSS_SELECTOR, selector)
-                                # Look for all text elements within this area
-                                text_elements = content_area.find_elements(By.XPATH, ".//*[text()]")
-
-                                for elem in text_elements:
-                                    text = elem.text.strip()
-                                    # Enhanced pattern matching for French addresses
-                                    if (len(text) > 15 and
-                                            re.search(r'(\d+\s+[a-zA-Zéèêëàâäôöûüç\s-]+(?:\s*-\s*\d{5}\s+[A-Z\s]+)?)',
-                                                      text) and
-                                            any(street in text.lower() for street in
-                                                ['rue', 'avenue', 'boulevard', 'place', 'route', 'quai'])):
-                                        details['full_address'] = text
-                                        logger.info(f"Found address in content area: {text}")
-                                        address_found = True
-                                        break
-                                if address_found:
-                                    break
-                            except:
-                                continue
-                    except Exception as e:
-                        logger.debug(f"Content area address search failed: {e}")
-
-                # Strategy 4: Enhanced regex pattern matching on entire page
-                if not address_found:
-                    try:
-                        page_source = self.driver.page_source
-
-                        # Multiple regex patterns for different address formats
-                        patterns = [
-                            # Pattern: "Venue Name - Street Number Street Name - Postal Code City"
-                            r'([A-Za-zéèêëàâäôöûüç\s&\'-]+)\s*[-–]\s*(\d+\s+[Rr]ue\s+[a-zA-Zéèêëàâäôöûüç\s\'-]+)\s*[-–]\s*(\d{5}\s+[A-Z\s]+)',
-                            # Pattern: "Street Number Street Name, Postal Code City"
-                            r'(\d+\s+[Rr]ue\s+[a-zA-Zéèêëàâäôöûüç\s\'-]+,?\s*\d{5}\s+[A-Z\s]+)',
-                            # Pattern for other street types
-                            r'(\d+\s+(?:Avenue|Boulevard|Place|Route|Quai|Impasse)\s+[a-zA-Zéèêëàâäôöûüç\s\'-]+,?\s*\d{5}\s+[A-Z\s]+)',
-                            # Generic pattern with venue name
-                            r'([A-Za-zéèêëàâäôöûüç\s&\'-]+\s*[-–]\s*\d+\s+[a-zA-Zéèêëàâäôöûüç\s\'-]+\s*[-–]\s*\d{5}\s+[A-Z\s]+)'
-                        ]
-
-                        for pattern in patterns:
-                            matches = re.finditer(pattern, page_source, re.IGNORECASE)
-                            for match in matches:
-                                address_text = match.group(0).strip()
-                                # Clean up HTML entities and extra whitespace
-                                address_text = re.sub(r'&[a-zA-Z]+;', ' ', address_text)
-                                address_text = re.sub(r'\s+', ' ', address_text)
-
-                                if len(address_text) > 15:
-                                    details['full_address'] = address_text
-                                    logger.info(f"Found address via regex pattern: {address_text}")
-                                    address_found = True
-                                    break
-                            if address_found:
-                                break
-                    except Exception as e:
-                        logger.debug(f"Regex pattern matching failed: {e}")
-
-                # Strategy 5: Look for microdata or structured data
-                if not address_found:
-                    try:
-                        # Check for schema.org microdata
-                        microdata_selectors = [
-                            '[itemprop="address"]',
-                            '[itemprop="streetAddress"]',
-                            '[itemtype*="PostalAddress"]',
-                            '.microdata-address'
-                        ]
-
-                        for selector in microdata_selectors:
-                            try:
-                                elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                                for elem in elements:
-                                    text = elem.text.strip()
-                                    if len(text) > 10:
-                                        details['full_address'] = text
-                                        logger.info(f"Found microdata address: {text}")
-                                        address_found = True
-                                        break
-                                if address_found:
-                                    break
-                            except:
-                                continue
-                    except Exception as e:
-                        logger.debug(f"Microdata search failed: {e}")
-
-                # Strategy 6: Fallback - look for any text containing postal code and street indicators
-                if not address_found:
-                    try:
-                        all_text = self.driver.find_element(By.TAG_NAME, "body").text
-                        lines = all_text.split('\n')
-
-                        for line in lines:
-                            line = line.strip()
-                            if (len(line) > 15 and
-                                    re.search(r'\d{5}', line) and
-                                    any(street in line.lower() for street in
-                                        ['rue', 'avenue', 'boulevard', 'place', 'route']) and
-                                    not any(skip in line.lower() for skip in
-                                            ['email', 'phone', 'tel', 'fax', 'www', 'http'])):
-                                details['full_address'] = line
-                                logger.info(f"Found address via fallback method: {line}")
-                                address_found = True
-                                break
-                    except Exception as e:
-                        logger.debug(f"Fallback address search failed: {e}")
-
-            except Exception as e:
-                logger.warning(f"Could not extract address: {e}")
-
-            # Extract other details (date, time, price, description, etc.)
-            try:
-                # Date and time extraction
-                date_selectors = [
-                    '.date',
-                    '.event-date',
-                    '[class*="date"]',
-                    '.horaires',
-                    '.ouverture'
-                ]
-
-                for selector in date_selectors:
-                    try:
-                        date_elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                        for elem in date_elements:
-                            text = elem.text.strip()
-                            # Look for date patterns DD/MM/YYYY or DD-MM-YYYY
-                            date_match = re.search(r'(\d{1,2}[/\-]\d{1,2}[/\-]\d{4})', text)
-                            if date_match:
-                                details['date'] = date_match.group(1).replace('-', '/')
-
-                            # Look for time patterns HH:MM
-                            time_match = re.search(r'(\d{1,2}[h:]\d{2})', text)
-                            if time_match:
-                                details['time'] = time_match.group(1).replace('h', ':')
-
-                            if details.get('date') or details.get('time'):
-                                break
-                        if details.get('date') or details.get('time'):
-                            break
-                    except:
-                        continue
-            except Exception as e:
-                logger.debug(f"Date/time extraction failed: {e}")
-
-            try:
-                # Price extraction
-                price_selectors = [
-                    '.prix',
-                    '.price',
-                    '.tarif',
-                    '[class*="prix"]',
-                    '[class*="tarif"]'
-                ]
-
-                for selector in price_selectors:
-                    try:
-                        price_elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                        for elem in price_elements:
-                            text = elem.text.strip()
-                            if any(word in text.lower() for word in ['gratuit', 'free', '€', 'euro']):
-                                details['price'] = text
-                                break
-                        if details.get('price'):
-                            break
-                    except:
-                        continue
-            except Exception as e:
-                logger.debug(f"Price extraction failed: {e}")
-
-            try:
-                # Description extraction
-                desc_selectors = [
-                    '.description',
-                    '.descriptif',
-                    '.event-description',
-                    '.content p',
-                    '[class*="description"]'
-                ]
-
-                for selector in desc_selectors:
-                    try:
-                        desc_elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                        for elem in desc_elements:
-                            text = elem.text.strip()
-                            if len(text) > 50:  # Only take substantial descriptions
-                                details['description'] = text[:500]  # Limit length
-                                break
-                        if details.get('description'):
-                            break
-                    except:
-                        continue
-            except Exception as e:
-                logger.debug(f"Description extraction failed: {e}")
-
-            logger.info(f"Extracted details: {details}")
-            return details
-
-        except Exception as e:
-            logger.error(f"Failed to get popup details for {event_url}: {e}")
-            return {}
-
-    def load_existing_events(self, filename='lehavre_events_test.json'):
-        """Load existing events from JSON file"""
-        try:
-            if os.path.exists(filename):
-                with open(filename, 'r', encoding='utf-8') as f:
-                    existing_events = json.load(f)
-                logger.info(f"Loaded {len(existing_events)} existing events")
-
-                # Filter out expired events
-                current_events = []
-                expired_count = 0
-
-                for event in existing_events:
-                    if self._is_event_expired(event):
-                        expired_count += 1
-                        logger.info(f"Removing expired event: {event.get('title', 'Unknown')}")
-                    else:
-                        current_events.append(event)
-
-                logger.info(f"Removed {expired_count} expired events")
-                return current_events
-            else:
-                logger.info("No existing events file found")
-                return []
-        except Exception as e:
-            logger.error(f"Error loading existing events: {e}")
-            return []
-
-    def merge_events(self, existing_events, new_events):
-        """Merge new events with existing ones, avoiding duplicates"""
-        existing_ids = {event.get('id', '') for event in existing_events if event.get('id')}
-        existing_titles = {event.get('title', '').lower() for event in existing_events}
-
-        merged_events = existing_events.copy()
-        new_count = 0
-
-        for new_event in new_events:
-            event_id = new_event.get('id', '')
-            event_title = new_event.get('title', '').lower()
-
-            # Check for duplicates by ID or title
-            if event_id and event_id in existing_ids:
-                logger.info(f"Skipping duplicate event (ID): {new_event.get('title', 'Unknown')}")
-                continue
-            elif event_title in existing_titles:
-                logger.info(f"Skipping duplicate event (title): {new_event.get('title', 'Unknown')}")
-                continue
-            else:
-                merged_events.append(new_event)
-                existing_ids.add(event_id)
-                existing_titles.add(event_title)
-                new_count += 1
-                logger.info(f"Added new event: {new_event.get('title', 'Unknown')}")
-
-        logger.info(f"Added {new_count} new events")
-        return merged_events
-
-    def scrape_events(self, max_events=40):
-        """Main method to scrape complete event data"""
-        logger.info("Starting automated event scraping...")
-
-        try:
-            # Load existing events
-            existing_events = self.load_existing_events()
-
-            # Step 1: Get event cards from main page
-            initial_events = self._get_event_cards_with_selenium()
-            logger.info(f"Found {len(initial_events)} initial events")
-
-            if not initial_events:
-                logger.warning("No new events found on main page")
-                return existing_events  # Return existing events if no new ones found
-
-            # Step 2: Get detailed info for each event
-            complete_new_events = []
-
-            for i, event in enumerate(initial_events[:max_events]):
-                logger.info(f"\n=== Processing Event {i + 1}/{min(len(initial_events), max_events)} ===")
-                logger.info(f"Title: {event.get('title', 'Unknown')}")
-                logger.info(f"URL: {event.get('detail_url', 'Unknown')}")
-
-                if event.get('detail_url'):
-                    try:
-                        popup_details = self._get_popup_details(event['detail_url'])
-
-                        # Merge popup details with initial data
-                        for key, value in popup_details.items():
-                            if value:
-                                event[key] = value
-
-                        complete_new_events.append(event)
-                        logger.info(f"✓ Successfully processed: {event.get('title', 'Unknown')}")
-
-                        # Log the extracted address for verification
-                        if event.get('full_address'):
-                            logger.info(f"  Address: {event.get('full_address')}")
-                        else:
-                            logger.warning(f"  No address found for: {event.get('title', 'Unknown')}")
-
-                        # Rate limiting between requests
-                        time.sleep(2)
-
-                    except Exception as e:
-                        logger.error(f"✗ Failed to process event details: {e}")
-                        # Still add the basic event data
-                        complete_new_events.append(event)
-                else:
-                    logger.warning("No detail URL found for event")
-                    complete_new_events.append(event)
-
-            # Step 3: Merge with existing events
-            all_events = self.merge_events(existing_events, complete_new_events)
-
-            # Sort events by date
-            def get_event_date(event):
-                try:
-                    date_str = event.get('date', '')
-                    if date_str and '/' in date_str:
-                        parts = date_str.split('/')
-                        if len(parts) == 3:
-                            return datetime(int(parts[2]), int(parts[1]), int(parts[0]))
-                except:
-                    pass
-                return datetime.now() + timedelta(days=365)  # Put events without dates at the end
-
-            all_events.sort(key=get_event_date)
-
-            logger.info(f"\n=== SCRAPING COMPLETE ===")
-            logger.info(f"Total events: {len(all_events)}")
-            logger.info(f"New events added: {len(complete_new_events)}")
-
-            # Log address extraction success rate
-            events_with_address = len([e for e in complete_new_events if e.get('full_address')])
-            logger.info(f"Address extraction success: {events_with_address}/{len(complete_new_events)} events")
-
-            return all_events
-
-        finally:
-            self._cleanup_driver()
-
-    def save_events_json(self, events, filename='lehavre_events_test.json'):
-        """Save events to JSON file with metadata"""
-        try:
-            # Add metadata
-            output_data = {
-                'metadata': {
-                    'last_updated': datetime.now().isoformat(),
-                    'total_events': len(events),
-                    'scraper_version': '2.1'
-                },
-                'events': events
-            }
-
-            with open(filename, 'w', encoding='utf-8') as f:
-                json.dump(events, f, ensure_ascii=False, indent=2)  # Keep original format for compatibility
-
-            logger.info(f"Events saved to {filename}")
-
-            # Also save with metadata for monitoring
-            metadata_filename = filename.replace('.json', '_with_metadata.json')
-            with open(metadata_filename, 'w', encoding='utf-8') as f:
-                json.dump(output_data, f, ensure_ascii=False, indent=2)
-
-            logger.info(f"Events with metadata saved to {metadata_filename}")
-
-        except Exception as e:
-            logger.error(f"Failed to save events: {e}")
-            raise
-
-
-def main():
-    """Main function for automated execution"""
-    print("=== LE HAVRE EVENTS SCRAPER (IMPROVED ADDRESS EXTRACTION) ===\n")
-
-    # Use headless mode for automation
-    scraper = LeHavreEventsScraper(headless=True, timeout=20)
-
+        return f"{int(h):02d}:{int(mi or 0):02d}"
+
+    # Full range: Du <d> <month> <year> au <d> <month> <year> [à HHhMM]
+    m = re.search(
+        rf"du\s+(\d{{1,2}})\s*({MONTH_RE})\.?\s*(\d{{4}})\s+au\s+"
+        rf"(\d{{1,2}})\s*({MONTH_RE})\.?\s*(\d{{4}}){TIME_RE}",
+        norm,
+    )
+    if m:
+        start = _safe_date(m.group(3), m.group(2), m.group(1))
+        end = _safe_date(m.group(6), m.group(5), m.group(4))
+        if start:
+            return {"start": start, "end": end or start,
+                    "time": _time(m.group(7), m.group(8)), "label": _clean(line)}
+
+    # Compact range: Du <d> au <d> <month> <year> [à HHhMM]
+    m = re.search(
+        rf"du\s+(\d{{1,2}})\s+au\s+(\d{{1,2}})\s*({MONTH_RE})\.?\s*(\d{{4}}){TIME_RE}",
+        norm,
+    )
+    if m:
+        start = _safe_date(m.group(4), m.group(3), m.group(1))
+        end = _safe_date(m.group(4), m.group(3), m.group(2))
+        if start:
+            return {"start": start, "end": end or start,
+                    "time": _time(m.group(5), m.group(6)), "label": _clean(line)}
+
+    # Single date: [Le] <d> <month> <year> [à HHhMM]
+    m = re.search(rf"(\d{{1,2}})\s*({MONTH_RE})\.?\s*(\d{{4}}){TIME_RE}", norm)
+    if m:
+        start = _safe_date(m.group(3), m.group(2), m.group(1))
+        if start:
+            return {"start": start, "end": start,
+                    "time": _time(m.group(4), m.group(5)), "label": _clean(line)}
+
+    return None
+
+
+def _safe_date(year: str, month_token: str, day: str) -> date | None:
+    month = _month_number(month_token)
+    if not month:
+        return None
     try:
-        events = scraper.scrape_events(max_events=40)  # Increased to test more events
+        return date(int(year), month, int(day))
+    except ValueError:
+        return None
 
-        if events:
-            # Save events
-            scraper.save_events_json(events)
 
-            # Print summary
-            print(f"\n=== AUTOMATION SUMMARY ===")
-            print(f"Total events: {len(events)}")
-            print(f"Last updated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+# --------------------------------------------------------------------------- #
+# Address parsing
+# --------------------------------------------------------------------------- #
 
-            # Print recent events for verification with addresses
-            print(f"\n=== RECENT EVENTS WITH ADDRESSES ===")
-            events_with_addresses = [e for e in events[:10] if e.get('full_address')]
+def parse_street_address(raw: str) -> dict[str, str]:
+    """
+    Split a JSON-LD streetAddress into venue / street / postcode / city.
 
-            for i, event in enumerate(events_with_addresses[:5], 1):
-                print(f"{i}. {event.get('title', 'N/A')}")
-                print(f"   Date: {event.get('date', 'N/A')}")
-                print(f"   Address: {event.get('full_address', 'N/A')}")
-                print(f"   Price: {event.get('price', 'N/A')}")
-                print()
+    The site packs all of it into one field separated by <br>, e.g.
+        'Le Volcan<br>8 place Oscar Niemeyer<br>76600 LE HAVRE'
+        'Centre historique<br>76700 HARFLEUR'
+    """
+    out = {"venue": "", "street": "", "postal_code": "", "city": "", "full_address": ""}
+    if not raw:
+        return out
 
-            # Show address extraction statistics
-            total_events = len([e for e in events if e.get('scraped_at')])  # Recently scraped events
-            events_with_addr = len([e for e in events if e.get('full_address') and e.get('scraped_at')])
+    parts = [_clean(p) for p in re.split(r"<br\s*/?>|\n", raw)]
+    parts = [p for p in parts if p]
+    if not parts:
+        return out
 
-            if total_events > 0:
-                success_rate = (events_with_addr / total_events) * 100
-                print(f"Address extraction success rate: {success_rate:.1f}% ({events_with_addr}/{total_events})")
+    # The postcode+city line is usually last, but scan from the end to be safe.
+    tail_idx = None
+    for i in range(len(parts) - 1, -1, -1):
+        if re.match(r"^\d{5}\b", parts[i]):
+            tail_idx = i
+            break
+    if tail_idx is not None:
+        m = re.match(r"^(\d{5})\s*(.*)$", parts[tail_idx])
+        out["postal_code"] = m.group(1)
+        out["city"] = _clean(m.group(2))
+        rest = parts[:tail_idx] + parts[tail_idx + 1:]
+    else:
+        rest = parts
 
-            return True
+    street_lines, venue_lines = [], []
+    for p in rest:
+        n = _norm(p)
+        if re.match(r"^\d", n) or any(re.search(rf"\b{w}\b", n) for w in STREET_WORDS):
+            street_lines.append(p)
         else:
-            logger.error("No events were scraped")
-            return False
+            venue_lines.append(p)
 
-    except Exception as e:
-        logger.error(f"Automation failed: {e}")
-        return False
+    out["venue"] = " ".join(venue_lines)
+    out["street"] = " ".join(street_lines)
+    # A venue-less address still needs something in `street` for geocoding.
+    if not out["street"] and out["venue"]:
+        out["street"] = ""
+
+    pieces = [out["venue"], out["street"], _clean(f"{out['postal_code']} {out['city']}")]
+    out["full_address"] = ", ".join(p for p in pieces if p)
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Price parsing
+# --------------------------------------------------------------------------- #
+
+def parse_prices(lines: list[str]) -> dict[str, Any]:
+    """Turn the 'Tarifs' list into display text plus a sortable minimum."""
+    out: dict[str, Any] = {"price": "", "price_min": None, "is_free": False}
+    lines = [_clean(l) for l in lines if _clean(l)]
+    if not lines:
+        return out
+
+    out["price"] = " | ".join(lines)
+    if any("gratuit" in _norm(l) for l in lines):
+        out["is_free"] = True
+        out["price_min"] = 0.0
+
+    amounts = []
+    for l in lines:
+        for m in re.finditer(r"(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?)", l, re.IGNORECASE):
+            try:
+                amounts.append(float(m.group(1).replace(",", ".")))
+            except ValueError:
+                pass
+    if amounts:
+        low = min(amounts)
+        out["price_min"] = 0.0 if out["is_free"] else low
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Scraper
+# --------------------------------------------------------------------------- #
+
+class LeHavreEventsScraper:
+    def __init__(self, delay: float = 0.6, timeout: int = 30):
+        self.timeout = timeout
+        self.delay = delay
+        self.session = requests.Session()
+        self.session.headers.update({
+            "User-Agent": USER_AGENT,
+            "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+            "Accept": "text/html,application/xhtml+xml",
+        })
+        retry = Retry(
+            total=4, backoff_factor=1.5,
+            status_forcelist=(429, 500, 502, 503, 504),
+            allowed_methods=frozenset(["GET"]),
+        )
+        self.session.mount("https://", HTTPAdapter(max_retries=retry))
+        self.session.mount("http://", HTTPAdapter(max_retries=retry))
+
+    # -- HTTP ------------------------------------------------------------- #
+
+    def _get_soup(self, url: str, params: dict | None = None) -> BeautifulSoup | None:
+        try:
+            r = self.session.get(url, params=params, timeout=self.timeout)
+            r.raise_for_status()
+        except requests.RequestException as exc:
+            logger.warning("GET failed for %s: %s", url, exc)
+            return None
+        time.sleep(self.delay)
+        return BeautifulSoup(r.text, "lxml")
+
+    # -- Listing ---------------------------------------------------------- #
+
+    def scrape_category(self, slug: str, max_pages: int = 25) -> list[dict[str, Any]]:
+        path = CATEGORIES.get(slug)
+        if not path:
+            logger.error("Unknown category %r (known: %s)", slug, ", ".join(CATEGORIES))
+            return []
+
+        url = urljoin(BASE_URL, path)
+        events: list[dict[str, Any]] = []
+
+        for page in range(1, max_pages + 1):
+            params = None if page == 1 else {"id1[currentPage]": str(page)}
+            soup = self._get_soup(url, params)
+            if soup is None:
+                break
+
+            items = soup.select("div.list-item")
+            if not items:
+                logger.info("[%s] page %d empty — stopping", slug, page)
+                break
+
+            for item in items:
+                parsed = self._parse_list_item(item, slug)
+                if parsed:
+                    events.append(parsed)
+            logger.info("[%s] page %d: %d cards (running total %d)", slug, page, len(items), len(events))
+
+            if not soup.select_one("a[href*='currentPage']"):
+                break
+
+        return events
+
+    def _parse_list_item(self, item, category: str) -> dict[str, Any] | None:
+        link = item.select_one("a.dsio-detail-button") or item.select_one("a[href*='/fiche/']")
+        if not link or not link.get("href"):
+            return None
+
+        detail_url = urljoin(BASE_URL, link["href"])
+        title = _clean(link.get_text())
+        if not title:
+            img = item.select_one("div.iG img")
+            title = _clean(img.get("alt")) if img else ""
+        if not title:
+            return None
+
+        # The stable Tourinsoft id lives in the wrapper class and the URL slug.
+        event_id = ""
+        wrapper = item.select_one("[class*='list-item-id1']") or item
+        for cls in (wrapper.get("class") or []) + (item.get("class") or []):
+            m = re.match(r"^list-item-([A-Z0-9]{8,})$", cls)
+            if m:
+                event_id = m.group(1)
+                break
+        if not event_id:
+            m = re.search(r"_([A-Z0-9]{8,})/?$", detail_url)
+            event_id = m.group(1) if m else detail_url
+
+        img = item.select_one("div.iG img") or item.select_one("img")
+        image_url = urljoin(BASE_URL, img["src"]) if img and img.get("src") else ""
+
+        place = item.select_one("p.place")
+        city = _clean(place.get_text(" ")) if place else ""
+
+        deb = item.select_one("p.dateDeb")
+        fin = item.select_one("p.dateFin")
+        start = parse_fr_date(deb.get_text(" ") if deb else "")
+        end = parse_fr_date(fin.get_text(" ") if fin else "")
+
+        return {
+            "id": event_id,
+            "title": title,
+            "category": category,
+            "url": detail_url,
+            "image_url": image_url,
+            "city": city,
+            "date_start": start.isoformat() if start else "",
+            "date_end": (end or start).isoformat() if (end or start) else "",
+            "time_start": "",
+            "date_label": "",
+            "occurrences": [],
+            "venue": "",
+            "street": "",
+            "postal_code": "",
+            "full_address": "",
+            "phone": "",
+            "price": "",
+            "price_min": None,
+            "is_free": False,
+            "description": "",
+            "ticket_url": "",
+            "scraped_at": datetime.now().isoformat(timespec="seconds"),
+        }
+
+    # -- Detail ----------------------------------------------------------- #
+
+    def enrich(self, event: dict[str, Any]) -> dict[str, Any]:
+        soup = self._get_soup(event["url"])
+        if soup is None:
+            return event
+
+        # --- dates & times, from the 'Ouvertures et horaires' block ------- #
+        lines = [_clean(li.get_text(" ")) for li in soup.select("div.cat-ouverture li")]
+        occurrences = [o for o in (parse_opening_line(l) for l in lines) if o]
+        if occurrences:
+            occurrences.sort(key=lambda o: o["start"])
+            event["date_start"] = occurrences[0]["start"].isoformat()
+            event["date_end"] = max(o["end"] for o in occurrences).isoformat()
+            event["time_start"] = occurrences[0]["time"]
+            event["date_label"] = " ; ".join(o["label"] for o in occurrences)
+            event["occurrences"] = [
+                {"date_start": o["start"].isoformat(),
+                 "date_end": o["end"].isoformat(),
+                 "time_start": o["time"]}
+                for o in occurrences
+            ]
+        elif lines:
+            event["date_label"] = " ; ".join(lines)
+
+        # --- description --------------------------------------------------- #
+        for heading in soup.find_all(["h2", "h3", "h4"]):
+            if _norm(heading.get_text()) != "descriptif":
+                continue
+            chunks = []
+            for sib in heading.find_next_siblings():
+                # The sections after the description are not sibling headings —
+                # they sit inside a `div.infos-pratiques` wrapper that holds its
+                # own <h3>s. Stopping only on sibling headings let the whole
+                # dates/prices/location block leak into the description, so stop
+                # on any sibling that *contains* a heading too.
+                if sib.name in ("h2", "h3", "h4"):
+                    break
+                if sib.find(["h2", "h3", "h4"]):
+                    break
+                text = _clean(sib.get_text(" "))
+                if text:
+                    chunks.append(text)
+            if chunks:
+                event["description"] = " ".join(chunks)[:2000]
+            break
+
+        # --- prices -------------------------------------------------------- #
+        tarif_lines = [_clean(li.get_text(" ")) for li in soup.select("ul.tarifs-list li")]
+        event.update(parse_prices(tarif_lines))
+
+        # --- ticket link ---------------------------------------------------- #
+        resa = soup.select_one("a.resa[href]")
+        if resa:
+            event["ticket_url"] = urljoin(BASE_URL, resa["href"])
+
+        # --- address & phone, from JSON-LD --------------------------------- #
+        ld = self._find_place_jsonld(soup)
+        if ld:
+            addr = ld.get("address") or {}
+            if isinstance(addr, dict):
+                parsed = parse_street_address(addr.get("streetAddress") or "")
+                locality = _clean(addr.get("addressLocality") or "")
+                if locality:
+                    parsed["city"] = locality
+                    pieces = [parsed["venue"], parsed["street"],
+                              _clean(f"{parsed['postal_code']} {locality}")]
+                    parsed["full_address"] = ", ".join(p for p in pieces if p)
+                for key in ("venue", "street", "postal_code", "full_address"):
+                    if parsed.get(key):
+                        event[key] = parsed[key]
+                if parsed.get("city"):
+                    event["city"] = parsed["city"]
+            phone = ld.get("telephone")
+            if phone:
+                event["phone"] = _clean(str(phone))
+
+        if not event["full_address"] and event["city"]:
+            event["full_address"] = event["city"]
+
+        event["scraped_at"] = datetime.now().isoformat(timespec="seconds")
+        return event
+
+    @staticmethod
+    def _find_place_jsonld(soup: BeautifulSoup) -> dict[str, Any] | None:
+        """The per-event block is the one carrying an `address`, not the site-wide graph."""
+        for script in soup.select('script[type="application/ld+json"]'):
+            raw = script.string or script.get_text() or ""
+            try:
+                data = json.loads(raw)
+            except (ValueError, TypeError):
+                continue
+            for node in data if isinstance(data, list) else [data]:
+                if isinstance(node, dict) and node.get("address"):
+                    return node
+        return None
+
+    # -- Orchestration ---------------------------------------------------- #
+
+    def scrape(self, categories: Iterable[str], max_events: int | None = None,
+               details: bool = True) -> list[dict[str, Any]]:
+        collected: dict[str, dict[str, Any]] = {}
+        for slug in categories:
+            for ev in self.scrape_category(slug):
+                existing = collected.get(ev["id"])
+                if existing:
+                    # Same offer listed under two categories — keep both labels.
+                    cats = {c for c in existing["category"].split(",") if c}
+                    cats.add(ev["category"])
+                    existing["category"] = ",".join(sorted(cats))
+                else:
+                    collected[ev["id"]] = ev
+
+        events = list(collected.values())
+        logger.info("Collected %d unique events from listings", len(events))
+
+        if max_events:
+            events = events[:max_events]
+
+        if details:
+            for i, ev in enumerate(events, 1):
+                logger.info("Detail %d/%d — %s", i, len(events), ev["title"][:60])
+                try:
+                    self.enrich(ev)
+                except Exception as exc:  # one bad page must not kill the run
+                    logger.warning("Enrich failed for %s: %s", ev["url"], exc)
+
+        return events
+
+
+# --------------------------------------------------------------------------- #
+# Feed assembly
+# --------------------------------------------------------------------------- #
+
+def is_expired(event: dict[str, Any], today: date | None = None, stale_days: int = 30) -> bool:
+    """
+    An event is dead once its last day is in the past.
+
+    Events the site publishes with no date at all are kept only while they keep
+    turning up in the scrape. Without that cut-off a dateless row lives forever,
+    which is exactly how the old feed grew to 459 entries of mostly dead events.
+    """
+    today = today or date.today()
+    for key in ("date_end", "date_start"):
+        value = event.get(key)
+        if value:
+            try:
+                return datetime.strptime(value, "%Y-%m-%d").date() < today
+            except ValueError:
+                continue
+
+    seen = event.get("scraped_at") or ""
+    if seen:
+        try:
+            return (today - datetime.fromisoformat(seen).date()).days > stale_days
+        except ValueError:
+            pass
+    return True  # no date and never successfully scraped — nothing to show
+
+
+def load_events(path: str) -> list[dict[str, Any]]:
+    if not os.path.exists(path):
+        logger.info("No existing feed at %s", path)
+        return []
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        logger.warning("Could not read %s: %s", path, exc)
+        return []
+    if isinstance(data, dict):           # tolerate the old metadata-wrapped shape
+        data = data.get("events", [])
+    return [e for e in data if isinstance(e, dict)]
+
+
+def merge(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Fresh scrape wins per id; previously seen events are kept until they expire."""
+    by_id: dict[str, dict[str, Any]] = {}
+    for ev in old:
+        key = ev.get("id") or ev.get("url") or ev.get("detail_url") or ev.get("title", "")
+        if key:
+            by_id[key] = ev
+    added = 0
+    for ev in new:
+        key = ev["id"]
+        if key not in by_id:
+            added += 1
+        by_id[key] = ev
+    logger.info("Merge: %d new, %d carried over", added, len(by_id) - added)
+    return list(by_id.values())
+
+
+def sort_key(event: dict[str, Any]) -> tuple[int, str, str]:
+    start = event.get("date_start") or ""
+    # Dateless events sort last rather than polluting the head of the feed.
+    return (0, start, event.get("time_start") or "") if start else (1, "", event.get("title", ""))
+
+
+def save_feed(events: list[dict[str, Any]], path: str, categories: list[str]) -> dict[str, Any]:
+    dated = sum(1 for e in events if e.get("date_start"))
+    stats = {
+        "last_updated": datetime.now().isoformat(timespec="seconds"),
+        "total_events": len(events),
+        "scraper_version": "3.0",
+        "source": BASE_URL,
+        "categories": categories,
+        "coverage": {
+            "date_start": dated,
+            "time_start": sum(1 for e in events if e.get("time_start")),
+            "description": sum(1 for e in events if e.get("description")),
+            "full_address": sum(1 for e in events if e.get("full_address")),
+            "price": sum(1 for e in events if e.get("price")),
+            "ticket_url": sum(1 for e in events if e.get("ticket_url")),
+            "image_url": sum(1 for e in events if e.get("image_url")),
+        },
+    }
+
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(events, f, ensure_ascii=False, indent=2)
+    logger.info("Wrote %d events to %s", len(events), path)
+
+    meta_path = path.replace(".json", "_with_metadata.json")
+    with open(meta_path, "w", encoding="utf-8") as f:
+        json.dump({"metadata": stats, "events": events}, f, ensure_ascii=False, indent=2)
+    logger.info("Wrote metadata feed to %s", meta_path)
+    return stats
+
+
+# --------------------------------------------------------------------------- #
+# CLI
+# --------------------------------------------------------------------------- #
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Scrape the Le Havre / Etretat events agenda.")
+    ap.add_argument("--categories", default=",".join(DEFAULT_CATEGORIES),
+                    help=f"comma-separated; known: {', '.join(CATEGORIES)}")
+    ap.add_argument("--out", default="lehavre_events.json", help="output JSON path")
+    ap.add_argument("--max-events", type=int, default=None, help="cap events (for testing)")
+    ap.add_argument("--no-details", action="store_true",
+                    help="listing pages only — skips dates/times/descriptions")
+    ap.add_argument("--keep-expired", action="store_true", help="do not drop past events")
+    ap.add_argument("--stale-days", type=int, default=30,
+                    help="drop dateless events not seen in this many days")
+    ap.add_argument("--purge-only", action="store_true",
+                    help="drop expired events from the existing feed and exit")
+    ap.add_argument("--delay", type=float, default=0.6, help="seconds between requests")
+    args = ap.parse_args(argv)
+
+    categories = [c.strip() for c in args.categories.split(",") if c.strip()]
+    unknown = [c for c in categories if c not in CATEGORIES]
+    if unknown:
+        logger.error("Unknown categories: %s", ", ".join(unknown))
+        return 2
+
+    existing = load_events(args.out)
+
+    if args.purge_only:
+        kept = [e for e in existing if not is_expired(e, stale_days=args.stale_days)]
+        logger.info("Purge: dropped %d expired of %d", len(existing) - len(kept), len(existing))
+        kept.sort(key=sort_key)
+        save_feed(kept, args.out, categories)
+        return 0
+
+    scraper = LeHavreEventsScraper(delay=args.delay)
+    scraped = scraper.scrape(categories, max_events=args.max_events, details=not args.no_details)
+
+    if not scraped:
+        logger.error("Scraped 0 events — leaving the existing feed untouched")
+        return 1
+
+    events = merge(existing, scraped)
+
+    if not args.keep_expired:
+        before = len(events)
+        events = [e for e in events if not is_expired(e, stale_days=args.stale_days)]
+        logger.info("Dropped %d expired events", before - len(events))
+
+    events.sort(key=sort_key)
+    stats = save_feed(events, args.out, categories)
+
+    print("\n=== SUMMARY ===")
+    print(f"Total events : {stats['total_events']}")
+    print(f"Last updated : {stats['last_updated']}")
+    for field, count in stats["coverage"].items():
+        pct = (count / stats["total_events"] * 100) if stats["total_events"] else 0
+        print(f"  {field:<14} {count:>4}/{stats['total_events']}  ({pct:.0f}%)")
+
+    print("\n=== NEXT 5 ===")
+    for ev in [e for e in events if e.get("date_start")][:5]:
+        when = ev["date_start"] + (f" {ev['time_start']}" if ev.get("time_start") else "")
+        print(f"  {when}  {ev['title'][:50]}")
+        print(f"      {ev.get('full_address') or ev.get('city') or 'n/a'}  |  {ev.get('price') or 'n/a'}")
+
+    # A run that collects events but resolves no dates means the site's markup
+    # moved — fail loudly instead of silently shipping a dateless feed again.
+    if stats["coverage"]["date_start"] == 0:
+        logger.error("No event resolved a date — the site markup has probably changed")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    success = main()
-    sys.exit(0 if success else 1)
+    sys.exit(main())

@@ -2,154 +2,98 @@ name: Update Le Havre Events
 
 on:
   schedule:
-    - cron: '0 6 * * 0'  # Every Sunday at 6AM UTC
-  workflow_dispatch: {}  # Explicit empty trigger
+    - cron: '0 5 * * *'   # daily, 05:00 UTC — the run takes well under a minute
+  workflow_dispatch: {}
   push:
-    branches: [ master ]  # Changed from 'main' to 'master'
+    branches: [ master ]
     paths:
       - 'scraper.py'
+      - 'requirements.txt'
       - '.github/workflows/update-events.yml'
+
+concurrency:
+  group: update-events
+  cancel-in-progress: false
 
 jobs:
   update-events:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-        ref: master  # Explicitly checkout master branch
 
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.9'
-    
-    - name: Install system dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y wget unzip xvfb jq
-        
-        # Install Chrome
-        wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
-        echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
-        sudo apt-get update
-        sudo apt-get install -y google-chrome-stable
-        
-        # Install ChromeDriver
-        CHROME_VERSION=$(google-chrome --version | cut -d " " -f3)
-        CHROME_MAJOR_VERSION=$(echo $CHROME_VERSION | cut -d. -f1)
-        
-        if [ "$CHROME_MAJOR_VERSION" -ge 115 ]; then
-          CHROMEDRIVER_URL=$(curl -s "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json" | \
-            jq -r ".milestones.\"$CHROME_MAJOR_VERSION\".downloads.chromedriver[]? | select(.platform==\"linux64\") | .url" | head -1)
-          
-          if [ -z "$CHROMEDRIVER_URL" ]; then
-            CHROMEDRIVER_URL=$(curl -s "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json" | \
-              jq -r ".channels.Stable.downloads.chromedriver[]? | select(.platform==\"linux64\") | .url" | head -1)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # No Chrome, no ChromeDriver, no xvfb: the scraper is plain HTTP now.
+      - name: Run event scraper
+        run: python scraper.py --out lehavre_events.json
+
+      - name: Validate feed
+        run: |
+          python - <<'PY'
+          import json, sys
+          with open('lehavre_events.json', encoding='utf-8') as f:
+              events = json.load(f)
+          dated = [e for e in events if e.get('date_start')]
+          titled = [e for e in events if e.get('title')]
+          print(f'events={len(events)} dated={len(dated)} titled={len(titled)}')
+          if not events:
+              sys.exit('FAIL: feed is empty')
+          if len(titled) != len(events):
+              sys.exit('FAIL: some events have no title')
+          # The v2 scraper shipped a dateless feed for 15 months without anyone
+          # noticing. Never again: a feed under 90% dated is a broken scrape.
+          if len(dated) / len(events) < 0.9:
+              sys.exit(f'FAIL: only {len(dated)}/{len(events)} events have a date')
+          PY
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          git add lehavre_events.json lehavre_events_with_metadata.json
+
+          if git diff --cached --quiet -- lehavre_events.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No event changes."
+            exit 0
           fi
-        else
-          CHROMEDRIVER_VERSION=$(curl -s "https://chromedriver.storage.googleapis.com/LATEST_RELEASE_${CHROME_MAJOR_VERSION}")
-          CHROMEDRIVER_URL="https://chromedriver.storage.googleapis.com/${CHROMEDRIVER_VERSION}/chromedriver_linux64.zip"
-        fi
-        
-        wget -O /tmp/chromedriver.zip "$CHROMEDRIVER_URL"
-        unzip -q /tmp/chromedriver.zip -d /tmp
-        sudo mv /tmp/chromedriver*/chromedriver /usr/local/bin/
-        sudo chmod +x /usr/local/bin/chromedriver
-    
-    - name: Install Python dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install selenium beautifulsoup4 requests lxml
-    
-    - name: Run event scraper
-      run: |
-        echo "Starting event scraping..."
-        python scraper.py
-        
-        if [ ! -f "lehavre_events_test.json" ]; then
-          echo "ERROR: JSON file not created!"
-          ls -la
-          exit 1
-        fi
-        echo "Scraping completed successfully"
-      env:
-        DISPLAY: :99
-    
-    - name: Validate JSON file
-      run: |
-        python -c "
-        import json, sys
-        try:
-            with open('lehavre_events_test.json') as f:
-                events = json.load(f)
-            print(f'Found {len(events)} events')
-            valid = sum(1 for e in events if e.get('title') and e.get('title') != 'Untitled Event')
-            print(f'Valid events: {valid}/{len(events)}')
-            if valid == 0:
-                sys.exit(1)
-        except Exception as e:
-            print(f'Validation failed: {str(e)}')
-            sys.exit(1)
-        "
-    
-    - name: Configure Git
-      run: |
-        git config --global user.email "actions@github.com"
-        git config --global user.name "GitHub Actions"
-        git remote -v
-        git branch -a
-    
-    - name: Check for changes
-      id: check_changes
-      run: |
-        git status
-        if [ -n "$(git status --porcelain lehavre_events_test.json)" ]; then
-          echo "changes_detected=true" >> $GITHUB_OUTPUT
-          echo "Changes detected"
-        else
-          echo "changes_detected=false" >> $GITHUB_OUTPUT
-          echo "No changes detected"
-        fi
-    
-    - name: Commit and push changes
-      if: steps.check_changes.outputs.changes_detected == 'true'
-      run: |
-        echo "Current branch: $(git branch --show-current)"
-        
-        # Add all JSON files
-        git add *.json
-        
-        # Commit only if there are staged changes
-        if [ -n "$(git diff --cached --name-only)" ]; then
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
           git commit -m "Automated event update [skip ci]"
           git pull --rebase origin master
           git push origin master
-          echo "Push successful"
-        else
-          echo "No changes to commit"
-        fi
-    
-    - name: Verify push
-      if: steps.check_changes.outputs.changes_detected == 'true'
-      run: |
-        git fetch origin master
-        if ! git diff --exit-code origin/master lehavre_events_test.json; then
-          echo "ERROR: File was not updated on remote!"
-          exit 1
-        else
-          echo "Successfully verified update on remote"
-        fi
-    
-    - name: Create summary
-      run: |
-        echo "## Event Update Summary" >> $GITHUB_STEP_SUMMARY
-        echo "**Date:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
-        echo "**Status:** $([ "${{ steps.check_changes.outputs.changes_detected }}" = "true" ] && echo "✅ Updated" || echo "🔄 No changes")" >> $GITHUB_STEP_SUMMARY
-        if [ -f "lehavre_events_test.json" ]; then
-          echo "**Events Count:** $(python -c "import json; print(len(json.load(open('lehavre_events_test.json')))")" >> $GITHUB_STEP_SUMMARY
-        fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Event Update Summary"
+            echo "**Date:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            if [ "${{ steps.commit.outputs.changed }}" = "true" ]; then
+              echo "**Status:** Feed updated"
+            else
+              echo "**Status:** No changes"
+            fi
+            if [ -f lehavre_events_with_metadata.json ]; then
+              echo ""
+              echo '```json'
+              python -c "import json;print(json.dumps(json.load(open('lehavre_events_with_metadata.json',encoding='utf-8'))['metadata'],indent=2,ensure_ascii=False))"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
