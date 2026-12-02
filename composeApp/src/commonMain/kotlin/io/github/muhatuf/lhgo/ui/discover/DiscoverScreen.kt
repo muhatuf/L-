@@ -227,14 +227,15 @@ fun DiscoverScreen(contentPadding: PaddingValues, onPlace: (GuidePlace) -> Unit)
                 if (anyHours) item {
                     FilterChip(openNow, { openNow = !openNow }, { Text(t("Ouvert maintenant", "Open now")) })
                 }
-                val shown = inGroup
+                val matching = inGroup
                     .filter { kind == null || it.kind == kind || q.isNotEmpty() }
                     .filter { !openNow || it.openState() is OpenState.Open }
-                    .sortedBy { distanceM(here, it.lat, it.lon) }
-                    .take(80)
+                val shown = matching.sortedBy { distanceM(here, it.lat, it.lon) }.take(80)
                 item {
                     Text(
-                        t("${shown.size} lieux", "${shown.size} places") +
+                        (if (matching.size > shown.size) t("${matching.size} lieux · les ${shown.size} plus proches",
+                                                           "${matching.size} places · nearest ${shown.size}")
+                         else t("${shown.size} lieux", "${shown.size} places")) +
                             if (location.position == null) t(" · distances depuis l'Hôtel de Ville", " · distances from the Town Hall") else "",
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -294,6 +295,7 @@ private fun SightCard(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PlaceRow(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
     val fr = LocalFrench.current
@@ -318,7 +320,10 @@ private fun PlaceRow(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
                 val pill = openPill(p)
                 if (pill != null || p.source == "ot") {
                     Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         pill?.invoke()
                         if (p.source == "ot") Pill(t("Office de Tourisme", "Tourist Office"),
                             MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
