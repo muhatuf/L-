@@ -34,13 +34,29 @@ jobs:
         run: cd iosApp && xcodegen generate
       - name: Build for the iOS simulator (unsigned)
         run: |
+          set -o pipefail
           xcodebuild -project iosApp/LHGO.xcodeproj -scheme LHGO -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_BUCKET: ${{ secrets.FIREBASE_BUCKET }}
+
+      # Raw logs need a GitHub login to read; annotations are public. Publish the
+      # compiler errors as annotations so they can be read from anywhere.
+      - name: Publish compile errors
+        if: failure()
+        run: |
+          grep -E "^e: |error:|ERROR:|fatal error|Undefined symbol|FAILURE:|What went wrong" build.log \
+            | sed -E 's#(/Users/runner/work/[^/]+/[^/]+/|file:///Users/runner/work/[^/]+/[^/]+/)##g' \
+            | awk '!seen[$0]++' | head -60 > errors.txt || true
+          [ -s errors.txt ] || tail -40 build.log > errors.txt
+          split -l 12 errors.txt chunk_
+          for f in chunk_*; do
+            msg=$(sed -e 's/%/%25/g' "$f" | awk '{printf "%s%%0A", substr($0,1,400)}')
+            echo "::error title=iOS compile errors::$msg"
+          done
 
   testflight:
     needs: simulator
