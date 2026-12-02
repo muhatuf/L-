@@ -111,10 +111,12 @@ fun MoveScreen(contentPadding: PaddingValues) {
     }
 
     // Live board: refresh every 30 s while this tab is on screen.
-    LaunchedEffect(network, here) {
+    val a11y = io.github.muhatuf.lhgo.data.Accessibility.enabled
+    LaunchedEffect(network, here, a11y) {
         val net = network ?: return@LaunchedEffect
         val routes = net.routes.associateBy { it.id }
-        val stations = nearbyStations(net, here)
+        val usable = if (a11y) net.copy(stops = net.stops.filter { it.access }) else net
+        val stations = nearbyStations(usable, here)
         while (true) {
             val rt = Repo.tripUpdates()
             boards = coroutineScope {
@@ -271,7 +273,10 @@ private fun StationCard(board: StationBoard, here: LatLon) {
     LCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(board.station.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    board.station.name + if (board.station.stops.all { it.access }) "  ♿" else "",
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Text(
                     "${formatDistance(board.station.distance)} · ${walkMinutes(board.station.distance)} min " + t("à pied", "walk"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

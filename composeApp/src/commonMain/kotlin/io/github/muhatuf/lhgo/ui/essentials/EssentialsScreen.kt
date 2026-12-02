@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Accessible
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.Hiking
 import androidx.compose.material.icons.rounded.Language
@@ -70,7 +72,12 @@ import io.github.muhatuf.lhgo.util.walkMinutes
 
 private class Cat(val key: String, val icon: ImageVector, val color: androidx.compose.ui.graphics.Color)
 
-private val CATS = listOf(
+private val A11Y_CATS = listOf(
+    Cat("pmr", Icons.Rounded.Accessible, Manche),
+    Cat("crossing", Icons.AutoMirrored.Rounded.VolumeUp, Galet),
+)
+
+private val BASE_CATS = listOf(
     Cat("aed", Icons.Rounded.MonitorHeart, Bad),
     Cat("toilets", Icons.Rounded.Wc, Manche),
     Cat("parks", Icons.Rounded.Park, Good),
@@ -81,6 +88,9 @@ private val CATS = listOf(
     Cat("recycling", Icons.Rounded.Recycling, Good),
     Cat("dogs", Icons.Rounded.Pets, Galet),
 )
+
+// Accessibility categories come first when the mode is on, last otherwise.
+private fun cats(a11y: Boolean) = if (a11y) A11Y_CATS + BASE_CATS else BASE_CATS + A11Y_CATS
 
 /** National French emergency and help numbers. */
 private val EMERGENCY = listOf(
@@ -103,7 +113,9 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
     var places by remember { mutableStateOf<Places?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
+    val a11y = io.github.muhatuf.lhgo.data.Accessibility.enabled
     var cat by remember { mutableStateOf("aed") }
+    val CATS = cats(a11y)
     LaunchedEffect(attempt) { runCatching { Repo.places() }.onSuccess { places = it.value; failed = false }.onFailure { failed = true } }
 
     LazyColumn(
@@ -166,9 +178,12 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
                     list.forEachIndexed { i, pl ->
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         val d = distanceM(here, pl.lat, pl.lon)
+                        // Disabled parking: say how usable it is, straight from the city's survey.
+                        val access = pl.extra?.get("access")?.toString()?.trim('"')?.takeIf { it.isNotBlank() && it != "null" }
                         ListRow(
                             title = pl.name,
-                            sub = listOf(pl.sub, "${formatDistance(d)} · ${walkMinutes(d)} min").filter { it.isNotBlank() }.joinToString(" · "),
+                            sub = listOfNotNull(pl.sub.takeIf { it.isNotBlank() }, access, "${formatDistance(d)} · ${walkMinutes(d)} min")
+                                .joinToString(" · "),
                             leading = { IconDot(c.icon, c.color) },
                             trailing = { Icon(Icons.Rounded.Directions, null, tint = MaterialTheme.colorScheme.secondary) },
                             onClick = { uri.openUri(directionsUrl(pl.lat, pl.lon)) },
@@ -178,6 +193,26 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
             }
             failed -> item { ErrorState({ attempt++ }) }
             else -> item { Loading() }
+        }
+
+        item { SectionTitle(t("Accessibilité", "Accessibility")) }
+        item {
+            LCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconDot(Icons.Rounded.Accessible, Manche)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Mode fauteuil roulant", "Wheelchair mode"), style = MaterialTheme.typography.titleSmall)
+                        Text(t("Arrêts accessibles uniquement, lieux accessibles en premier, places PMR et traversées sonorisées en tête.",
+                               "Step-free stops only, accessible places first, disabled parking and audible crossings up top."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = a11y, onCheckedChange = {
+                        io.github.muhatuf.lhgo.data.Accessibility.set(it)
+                        if (it) cat = "pmr"
+                    })
+                }
+            }
         }
 
         item { SectionTitle(t("Langue", "Language")) }

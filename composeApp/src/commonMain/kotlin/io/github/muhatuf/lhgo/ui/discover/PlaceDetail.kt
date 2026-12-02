@@ -69,7 +69,7 @@ private val DAY_FR = listOf("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "
 private val DAY_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 fun tagLabel(tag: String, fr: Boolean) = when (tag) {
-    "wheelchair" -> if (fr) "Accessible fauteuil" else "Wheelchair access"
+    "wheelchair" -> if (fr) "♿ Accessible fauteuil" else "♿ Wheelchair access"
     "terrace" -> if (fr) "Terrasse" else "Terrace"
     "vegetarian" -> if (fr) "Végétarien" else "Vegetarian"
     "vegan" -> if (fr) "Vegan" else "Vegan"

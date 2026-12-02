@@ -112,6 +112,13 @@ DATASETS: list[tuple[str, str, Mapper]] = [
                                                    _clean(p.get("LOCALISATION_DETAIL"))) if x), {})),
     ("84205/DECHETS_CTRECYCLAGE", "recycling",
      lambda p: (_clean(p.get("NOM")), _clean(p.get("ADRESSE")), {})),
+    ("179/ACCESS_STATIONNEMENT_PMR", "pmr",
+     lambda p: ("Place PMR" if (p.get("NOMBRE") or 1) == 1 else f"{p.get('NOMBRE')} places PMR",
+                _clean(f"{_clean(p.get('NUM_VOIE'))} {_clean(p.get('VOIE'))}"),
+                {"count": p.get("NOMBRE"), "width": _clean(p.get("LARGEUR")),
+                 "kerb": _clean(p.get("ACCESS_TROTTOIR")), "access": _clean(p.get("ACCESSIBILITE"))})),
+    ("178/ACCESS_TRAVERSEE_PIETONNE", "crossing",
+     lambda p: ("Traversée sonorisée", " — ".join(x for x in (_clean(p.get("VOIE")), _clean(p.get("PRECISION_LOCALISATION"))) if x), {})),
     ("84210/RANDO_POI", "nature",
      lambda p: (_clean(p.get("ETIQUETTE") or p.get("TOPONYME") or p.get("NATURE")).capitalize(),
                 _clean(p.get("NATURE")).capitalize(), {"route": p.get("NUM_ITINERAIRE")})),
@@ -129,6 +136,8 @@ CATEGORIES = {
     "dogs":      {"fr": "Canisites",                "en": "Dog areas"},
     "recycling": {"fr": "Centres de recyclage",     "en": "Recycling centres"},
     "nature":    {"fr": "Balades nature",           "en": "Nature walks"},
+    "pmr":       {"fr": "Stationnement PMR",        "en": "Disabled parking"},
+    "crossing":  {"fr": "Traversées sonorisées",    "en": "Audible crossings"},
 }
 
 

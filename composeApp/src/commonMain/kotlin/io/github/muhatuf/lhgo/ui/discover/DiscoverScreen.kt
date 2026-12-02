@@ -162,6 +162,7 @@ fun DiscoverScreen(contentPadding: PaddingValues, onPlace: (GuidePlace) -> Unit)
     var group by remember { mutableStateOf("see") }
     var kind by remember { mutableStateOf<String?>(null) }
     var openNow by remember { mutableStateOf(false) }
+    var accessibleOnly by remember { mutableStateOf(io.github.muhatuf.lhgo.data.Accessibility.enabled) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(attempt) {
@@ -224,12 +225,18 @@ fun DiscoverScreen(contentPadding: PaddingValues, onPlace: (GuidePlace) -> Unit)
                     }
                 }
                 val anyHours = inGroup.any { it.hours != null }
-                if (anyHours) item {
-                    FilterChip(openNow, { openNow = !openNow }, { Text(t("Ouvert maintenant", "Open now")) })
+                val anyAccessible = inGroup.any { "wheelchair" in it.tags }
+                if (anyHours || anyAccessible) item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (anyHours) FilterChip(openNow, { openNow = !openNow }, { Text(t("Ouvert maintenant", "Open now")) })
+                        if (anyAccessible) FilterChip(accessibleOnly, { accessibleOnly = !accessibleOnly },
+                            { Text(t("♿ Accessible", "♿ Accessible")) })
+                    }
                 }
                 val matching = inGroup
                     .filter { kind == null || it.kind == kind || q.isNotEmpty() }
                     .filter { !openNow || it.openState() is OpenState.Open }
+                    .filter { !accessibleOnly || "wheelchair" in it.tags }
                 val shown = matching.sortedWith(
                     // Sights: curated monuments (photo, description) before raw map
                     // points such as private galleries; everything else by distance.
