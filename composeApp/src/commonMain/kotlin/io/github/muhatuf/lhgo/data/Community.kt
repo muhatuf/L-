@@ -36,9 +36,9 @@ class Story(
  * Community stories, over Firebase's REST APIs so the same code runs on
  * Android and iOS.
  *
- * Moderation model (required by Apple's guideline 1.2 for user content):
- *  - new posts are written with isCurated = false and are NOT shown publicly;
- *    the owner approves them by flipping isCurated in the Firebase console;
+ * Moderation model:
+ *  - new posts are published immediately (isCurated = true); the owner hides
+ *    one by setting isCurated to false in the Firebase console;
  *  - every story can be reported (written to `reports`) and hidden locally;
  *  - a reader can hide everything from an author.
  */
@@ -116,7 +116,7 @@ object Community {
                 put("description", fsString(text.trim().take(2000)))
                 put("author", fsString(author.trim().ifBlank { "Anonyme" }.take(40)))
                 put("timestamp", buildJsonObject { put("integerValue", now().toEpochMilliseconds().toString()) })
-                put("isCurated", buildJsonObject { put("booleanValue", false) })
+                put("isCurated", buildJsonObject { put("booleanValue", true) })
                 put("imageUrls", buildJsonObject {
                     put("arrayValue", buildJsonObject {
                         put("values", buildJsonArray { images.forEach { add(fsString(it)) } })

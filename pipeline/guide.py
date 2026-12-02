@@ -454,7 +454,10 @@ def build(previous: dict[str, Any] | None) -> dict[str, Any]:
         for p in places:
             # Only monuments get the badge: a pizzeria inside the perimeter is
             # technically in the World Heritage zone, but that's noise.
-            if p["group"] == "see" and any(_inside(p["lat"], p["lon"], poly) for poly in polys):
+            # Monuments and museums only: private galleries and bare viewpoints
+            # inside the perimeter aren't what the badge promises.
+            monument = p["kind"] in ("heritage", "museum") or (p["source"] == "ot" and p["group"] == "see")
+            if monument and any(_inside(p["lat"], p["lon"], poly) for poly in polys):
                 p["unesco"] = True
     except Exception as exc:
         log.warning("UNESCO perimeter failed: %s", exc)

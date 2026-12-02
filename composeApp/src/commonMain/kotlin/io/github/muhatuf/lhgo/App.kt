@@ -47,6 +47,7 @@ import io.github.muhatuf.lhgo.ui.discover.DiscoverScreen
 import io.github.muhatuf.lhgo.ui.discover.PlaceDetail
 import io.github.muhatuf.lhgo.data.GuidePlace
 import io.github.muhatuf.lhgo.ui.theme.LhgoTheme
+import io.github.muhatuf.lhgo.ui.components.CappedFontScale
 
 private enum class Tab { NOW, MOVE, DISCOVER, EXPLORE, ESSENTIALS }
 
@@ -135,6 +136,6 @@ private fun androidx.compose.foundation.layout.RowScope.item(
     NavigationBarItem(
         selected = selected, onClick = onClick,
         icon = { Icon(icon, null) },
-        label = { Text(label, maxLines = 1) },
+        label = { CappedFontScale(1.0f) { Text(label, maxLines = 1, softWrap = false) } },
     )
 }

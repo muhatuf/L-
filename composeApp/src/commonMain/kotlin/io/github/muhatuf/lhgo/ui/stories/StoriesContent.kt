@@ -88,8 +88,8 @@ fun StoriesContent(contentPadding: PaddingValues, showTitle: Boolean = true) {
                 Column(Modifier.padding(top = 8.dp)) {
                     if (showTitle) Text(t("Havrais", "Locals"), style = MaterialTheme.typography.headlineLarge)
                     Text(
-                        t("Vos histoires et vos photos du Havre. Chaque publication est relue avant d'apparaître.",
-                          "Your stories and photos of Le Havre. Every post is reviewed before it appears."),
+                        t("Vos histoires et vos photos du Havre, partagées par les Havrais.",
+                          "Your stories and photos of Le Havre, shared by locals."),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -105,7 +105,7 @@ fun StoriesContent(contentPadding: PaddingValues, showTitle: Boolean = true) {
                 }
                 return@LazyColumn
             }
-            if (composing) item { Composer(onDone = { composing = false }) }
+            if (composing) item { Composer(onDone = { composing = false }, onPosted = { attempt++ }) }
             val list = stories
             when {
                 list != null && list.isEmpty() -> item {
@@ -176,7 +176,7 @@ private fun StoryCard(s: Story, onHide: ((Story) -> Boolean) -> Unit) {
 }
 
 @Composable
-private fun Composer(onDone: () -> Unit) {
+private fun Composer(onDone: () -> Unit, onPosted: () -> Unit) {
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
@@ -191,7 +191,7 @@ private fun Composer(onDone: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.tertiary)
                 Spacer(Modifier.width(8.dp))
-                Text(t("Merci ! Votre histoire sera publiée après relecture.", "Thank you! Your story will appear once reviewed."),
+                Text(t("Merci ! Votre histoire est publiée.", "Thank you! Your story is live."),
                     style = MaterialTheme.typography.titleSmall)
             }
             TextButton(onClick = onDone) { Text(t("Fermer", "Close")) }
@@ -212,8 +212,8 @@ private fun Composer(onDone: () -> Unit) {
             Text(if (photo != null) t("Photo ajoutée", "Photo added") else t("Ajouter une photo", "Add a photo"))
         }
         Text(
-            t("Restez respectueux. Pas de données personnelles ni de visages identifiables sans accord. Les publications sont relues.",
-              "Be respectful. No personal data or identifiable faces without consent. Posts are reviewed."),
+            t("Restez respectueux. Pas de données personnelles ni de visages identifiables sans accord. Tout contenu signalé peut être retiré.",
+              "Be respectful. No personal data or identifiable faces without consent. Reported content may be removed."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp),
         )
@@ -229,6 +229,7 @@ private fun Composer(onDone: () -> Unit) {
                     scope.launch {
                         result = Community.submit(title, text, author, photo).isSuccess
                         sending = false
+                        if (result == true) onPosted()
                     }
                 },
             ) {

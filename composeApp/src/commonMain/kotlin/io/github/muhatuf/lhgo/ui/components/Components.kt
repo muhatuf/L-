@@ -175,7 +175,10 @@ fun MetricTile(label: String, value: String, modifier: Modifier = Modifier, sub:
         modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        CappedFontScale(1.0f) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -218,4 +221,19 @@ fun IconDot(icon: ImageVector, bg: Color, fg: Color = Color.White, size: Dp = 38
     Box(Modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(size * 0.55f))
     }
+}
+
+/**
+ * Keeps short fixed labels (tab names, tile captions) legible at large system
+ * font sizes: body text still scales fully, these stop at [max] so they never
+ * get cut in half.
+ */
+@Composable
+fun CappedFontScale(max: Float = 1.15f, content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, max)),
+        content = content,
+    )
 }

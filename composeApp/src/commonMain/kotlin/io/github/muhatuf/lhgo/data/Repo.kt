@@ -7,7 +7,9 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Instant
 import kotlinx.serialization.DeserializationStrategy
@@ -52,7 +54,17 @@ object Repo {
     private val memory = HashMap<String, Pair<Instant, Any>>()
     private val lock = Mutex()
 
+    // Parsing (guide.json is ~600 KB) and disk writes stay off the UI thread.
     private suspend fun <T : Any> cached(
+        path: String,
+        ttl: Duration,
+        force: Boolean,
+        decoder: DeserializationStrategy<T>,
+    ): Loaded<T> = withContext(Dispatchers.Default) {
+        cachedOnWorker(path, ttl, force, decoder)
+    }
+
+    private suspend fun <T : Any> cachedOnWorker(
         path: String,
         ttl: Duration,
         force: Boolean,
@@ -98,14 +110,16 @@ object Repo {
     /** Live LiA predictions, straight from the operator. Refreshed at most every 20 s. */
     suspend fun tripUpdates(): TripUpdateFeed? {
         rtCache?.let { if (now() - it.first < 20.seconds) return it.second }
-        return runCatching {
-            val bytes = client.get(LIA_TRIP_UPDATES).bodyAsBytes()
-            GtfsRt.parseTripUpdates(bytes).also { rtCache = now() to it }
-        }.getOrNull() ?: rtCache?.second
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val bytes = client.get(LIA_TRIP_UPDATES).bodyAsBytes()
+                GtfsRt.parseTripUpdates(bytes).also { rtCache = now() to it }
+            }.getOrNull() ?: rtCache?.second
+        }
     }
 
     /** Voi's public GBFS feed. Used only to count vehicles near the user. */
-    suspend fun voiVehicles(feedUrl: String): List<VoiVehicle> = runCatching {
+    suspend fun voiVehicles(feedUrl: String): List<VoiVehicle> = withContext(Dispatchers.Default) { runCatching {
         val types = HashMap<String, Boolean>()
         runCatching {
             val typesUrl = feedUrl.replace("free_bike_status", "vehicle_types")
@@ -127,5 +141,5 @@ object Repo {
                 types[o["vehicle_type_id"]?.jsonPrimitive?.content] ?: true,
             )
         }
-    }.getOrDefault(emptyList())
+    }.getOrDefault(emptyList()) }
 }

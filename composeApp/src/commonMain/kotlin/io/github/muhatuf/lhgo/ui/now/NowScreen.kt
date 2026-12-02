@@ -279,7 +279,8 @@ private fun SeaAndSky(p: Pulse, tick: Int) {
                         null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(6.dp))
                     Text(if (tide.rising) t("Montante", "Rising") else t("Descendante", "Falling"),
-                        style = MaterialTheme.typography.titleMedium)
+                        style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
+                        overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(6.dp))
                 tide.next.take(2).forEach { e ->
@@ -293,8 +294,8 @@ private fun SeaAndSky(p: Pulse, tick: Int) {
                 Spacer(Modifier.height(6.dp))
                 val waves = p.sea.waves?.let { w -> ((w * 10).roundToInt() / 10.0).toString().let { if (fr) it.replace('.', ',') else it } } ?: "—"
                 Text(
-                    t("Eau ${p.sea.waterTemp?.roundToInt() ?: "—"}° · vagues $waves m",
-                      "Water ${p.sea.waterTemp?.roundToInt() ?: "—"}° · waves $waves m"),
+                    t("Eau ${p.sea.waterTemp?.roundToInt() ?: "—"}° · vagues $waves m",
+                      "Water ${p.sea.waterTemp?.roundToInt() ?: "—"}° · waves $waves m"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(t("Horaires indicatifs", "Approximate times"), style = MaterialTheme.typography.labelSmall,

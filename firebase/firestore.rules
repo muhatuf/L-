@@ -2,10 +2,10 @@ rules_version = '2';
 // LH GO community stories.
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
 //
-// - Anyone can read APPROVED stories (isCurated == true).
-// - A signed-in user (the app signs in anonymously) can submit a story, but
-//   only as unapproved, with sane sizes. Approve it yourself in the console
-//   by setting isCurated to true.
+// - Anyone can read published stories (isCurated == true).
+// - A signed-in user (the app signs in anonymously) can post a story, which is
+//   published straight away (isCurated == true), with sane sizes.
+// - To hide a story, set isCurated to false (boolean) in the console.
 // - Anyone signed in can file a report; nobody can read reports from the app.
 // - Nothing can be edited or deleted from the app.
 service cloud.firestore {
@@ -15,7 +15,7 @@ service cloud.firestore {
       allow read: if resource.data.isCurated == true;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['title', 'description', 'author', 'timestamp', 'isCurated', 'imageUrls'])
-        && request.resource.data.isCurated == false
+        && request.resource.data.isCurated == true
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
         && request.resource.data.description is string && request.resource.data.description.size() <= 2000
         && request.resource.data.author is string && request.resource.data.author.size() <= 40

@@ -230,7 +230,12 @@ fun DiscoverScreen(contentPadding: PaddingValues, onPlace: (GuidePlace) -> Unit)
                 val matching = inGroup
                     .filter { kind == null || it.kind == kind || q.isNotEmpty() }
                     .filter { !openNow || it.openState() is OpenState.Open }
-                val shown = matching.sortedBy { distanceM(here, it.lat, it.lon) }.take(80)
+                val shown = matching.sortedWith(
+                    // Sights: curated monuments (photo, description) before raw map
+                    // points such as private galleries; everything else by distance.
+                    if (group == "see" && q.isEmpty()) compareBy({ it.source != "ot" }, { distanceM(here, it.lat, it.lon) })
+                    else compareBy { distanceM(here, it.lat, it.lon) }
+                ).take(80)
                 item {
                     Text(
                         (if (matching.size > shown.size) t("${matching.size} lieux · les ${shown.size} plus proches",
