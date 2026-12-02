@@ -1,0 +1,16 @@
+rules_version = '2';
+// LH GO story photos.
+// Paste into Firebase console > Storage > Rules, then Publish.
+// Signed-in users may upload one JPEG under stories/, max 5 MB. Files are
+// readable through their tokenised download URL; nothing can be overwritten.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /stories/{file} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow update, delete: if false;
+    }
+  }
+}

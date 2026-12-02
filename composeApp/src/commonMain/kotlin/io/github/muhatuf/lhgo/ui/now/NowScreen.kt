@@ -254,7 +254,7 @@ private fun BeachCard(p: Pulse) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile(t("Ressenti", "Feels"), "${b.feels?.roundToInt() ?: "—"}°", Modifier.weight(1f))
-            MetricTile(t("Vent", "Wind"), "${b.wind?.roundToInt() ?: "—"} km/h", Modifier.weight(1f))
+            MetricTile(t("Vent km/h", "Wind km/h"), "${b.wind?.roundToInt() ?: "—"}", Modifier.weight(1f))
             MetricTile(t("Pluie", "Rain"), "${b.rain?.roundToInt() ?: "—"}%", Modifier.weight(1f))
             MetricTile(t("Eau", "Water"), b.water?.let { "${it.roundToInt()}°" } ?: "—", Modifier.weight(1f))
         }
@@ -290,9 +290,10 @@ private fun SeaAndSky(p: Pulse, tick: Int) {
                     )
                 }
                 Spacer(Modifier.height(6.dp))
+                val waves = p.sea.waves?.let { w -> ((w * 10).roundToInt() / 10.0).toString().let { if (fr) it.replace('.', ',') else it } } ?: "—"
                 Text(
-                    t("Eau ${p.sea.waterTemp?.roundToInt() ?: "—"}° · vagues ${p.sea.waves ?: "—"} m",
-                      "Water ${p.sea.waterTemp?.roundToInt() ?: "—"}° · waves ${p.sea.waves ?: "—"} m"),
+                    t("Eau ${p.sea.waterTemp?.roundToInt() ?: "—"}° · vagues $waves m",
+                      "Water ${p.sea.waterTemp?.roundToInt() ?: "—"}° · waves $waves m"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(t("Horaires indicatifs", "Approximate times"), style = MaterialTheme.typography.labelSmall,

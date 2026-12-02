@@ -1,0 +1,39 @@
+# LH GO — Le Havre, en direct
+
+The live pulse of Le Havre in one app: real-time buses and trams, weather,
+sea and tides, the beach index, events, heritage walks, fuel prices and the
+essentials around you. Android and iOS from one Kotlin codebase.
+
+See [`docs/VISION.md`](docs/VISION.md) for the product and
+[`docs/PUBLISHING.md`](docs/PUBLISHING.md) to ship it.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `composeApp/` | The app — Kotlin Multiplatform + Compose Multiplatform |
+| `iosApp/` | iOS wrapper; the Xcode project is generated with XcodeGen |
+| `pipeline/` | Python data pipeline, published hourly to the `data` branch |
+| `.github/workflows/` | City data (hourly), Android APK, iOS build + TestFlight |
+| `firebase/` | Firestore and Storage security rules |
+| `legacy-android-app/` | The original 2025 Views app, kept for reference |
+
+## Build
+
+```
+./gradlew :composeApp:assembleDebug          # Android APK
+./gradlew :composeApp:testDebugUnitTest      # unit tests
+cd iosApp && xcodegen generate               # iOS (macOS only)
+python -m pipeline.build --out site --all    # data, from pipeline/requirements.txt
+```
+
+Community stories need Firebase settings at build time, from a local
+`google-services.json` (gitignored) or `FIREBASE_*` environment variables.
+Without them the app builds fine and the stories tab says "coming soon".
+
+## Data
+
+Open data from LiA / Le Havre Seine Métropole (ODbL), the City of Le Havre
+(Licence Ouverte), Open-Meteo (CC BY 4.0), Voi (GBFS), Brittany Ferries,
+prix-carburants (Licence Ouverte) and the Le Havre Étretat tourist office.
+LH GO is independent and not affiliated with any of them.
