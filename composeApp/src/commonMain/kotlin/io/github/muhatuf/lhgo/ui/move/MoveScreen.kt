@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.DirectionsBoat
 import androidx.compose.material.icons.rounded.ElectricScooter
 import androidx.compose.material.icons.rounded.EvStation
@@ -94,7 +95,7 @@ import kotlin.math.roundToInt
 private class StationBoard(val station: Station, val departures: List<Departure>)
 
 @Composable
-fun MoveScreen(contentPadding: PaddingValues) {
+fun MoveScreen(contentPadding: PaddingValues, onMap: () -> Unit = {}) {
     val location = rememberLocationState()
     val here = location.position ?: CITY_CENTRE
     var network by remember { mutableStateOf<Network?>(null) }
@@ -147,8 +148,14 @@ fun MoveScreen(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(t("Bouger", "Get around"), style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Bouger", "Get around"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.FilledTonalButton(onClick = onMap) {
+                    Icon(androidx.compose.material.icons.Icons.Rounded.Map, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(t("Carte en direct", "Live map"))
+                }
+            }
         }
         if (location.position == null) item { LocationBanner(location.permissionGranted, location.request) }
 

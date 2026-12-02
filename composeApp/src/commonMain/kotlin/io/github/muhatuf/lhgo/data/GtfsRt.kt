@@ -68,6 +68,14 @@ private class Reader(private val buf: ByteArray, private var pos: Int, private v
         return r
     }
 
+    /** fixed32 little-endian float (wire type 5), as Position uses for lat/lon/bearing. */
+    fun float32(): Float {
+        var bits = 0
+        for (i in 0 until 4) bits = bits or ((buf[pos + i].toInt() and 0xFF) shl (8 * i))
+        pos += 4
+        return Float.fromBits(bits)
+    }
+
     fun string(): String {
         val len = varint().toInt()
         val s = buf.decodeToString(pos, minOf(end, pos + len))
@@ -88,7 +96,53 @@ private class Reader(private val buf: ByteArray, private var pos: Int, private v
     }
 }
 
+/** A LiA vehicle on the move, from the VehiclePosition feed. */
+class VehiclePos(val routeId: String, val tripId: String, val lat: Double, val lon: Double, val bearing: Float?, val label: String)
+
 object GtfsRt {
+    /**
+     * VehiclePosition feed: FeedEntity 4 vehicle -> VehiclePosition
+     *   1 trip (TripDescriptor: 1 trip_id, 5 route_id)
+     *   2 position (Position: 1 latitude, 2 longitude, 3 bearing — all fixed32 floats)
+     *   8 vehicle (VehicleDescriptor: 1 id, 2 label)
+     */
+    fun parseVehiclePositions(bytes: ByteArray): List<VehiclePos> {
+        val r = Reader(bytes, 0, bytes.size)
+        val out = ArrayList<VehiclePos>()
+        while (r.hasMore()) {
+            val (field, wire) = r.tag()
+            if (field == 2 && wire == 2) {
+                val e = r.sub()
+                while (e.hasMore()) {
+                    val (f, w) = e.tag()
+                    if (f == 4 && w == 2) vehicle(e.sub())?.let { out += it } else e.skip(w)
+                }
+            } else r.skip(wire)
+        }
+        return out
+    }
+
+    private fun vehicle(r: Reader): VehiclePos? {
+        var route = ""; var trip = ""; var lat: Float? = null; var lon: Float? = null
+        var bearing: Float? = null; var label = ""; var id = ""
+        while (r.hasMore()) {
+            val (f, w) = r.tag()
+            when {
+                f == 1 && w == 2 -> { val t = r.sub(); while (t.hasMore()) { val (tf, tw) = t.tag()
+                    when { tf == 1 && tw == 2 -> trip = t.string(); tf == 5 && tw == 2 -> route = t.string(); else -> t.skip(tw) } } }
+                f == 2 && w == 2 -> { val p = r.sub(); while (p.hasMore()) { val (pf, pw) = p.tag()
+                    when { pf == 1 && pw == 5 -> lat = p.float32(); pf == 2 && pw == 5 -> lon = p.float32()
+                        pf == 3 && pw == 5 -> bearing = p.float32(); else -> p.skip(pw) } } }
+                f == 8 && w == 2 -> { val v = r.sub(); while (v.hasMore()) { val (vf, vw) = v.tag()
+                    when { vf == 1 && vw == 2 -> id = v.string(); vf == 2 && vw == 2 -> label = v.string(); else -> v.skip(vw) } } }
+                else -> r.skip(w)
+            }
+        }
+        val la = lat ?: return null; val lo = lon ?: return null
+        if (la == 0f && lo == 0f) return null
+        return VehiclePos(route, trip, la.toDouble(), lo.toDouble(), bearing, label.ifBlank { id })
+    }
+
     fun parseTripUpdates(bytes: ByteArray): TripUpdateFeed {
         val r = Reader(bytes, 0, bytes.size)
         var ts = 0L

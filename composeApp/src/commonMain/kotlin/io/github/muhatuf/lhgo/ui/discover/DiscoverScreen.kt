@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Hotel
 import androidx.compose.material.icons.rounded.LocalAtm
@@ -152,7 +153,7 @@ fun openPill(p: GuidePlace): (@Composable () -> Unit)? {
 }
 
 @Composable
-fun DiscoverScreen(contentPadding: PaddingValues, onPlace: (GuidePlace) -> Unit) {
+fun DiscoverScreen(contentPadding: PaddingValues, onMap: (String) -> Unit = {}, onPlace: (GuidePlace) -> Unit) {
     val fr = LocalFrench.current
     val location = rememberLocationState()
     val here: LatLon = location.position ?: CITY_CENTRE
@@ -179,7 +180,14 @@ fun DiscoverScreen(contentPadding: PaddingValues, onPlace: (GuidePlace) -> Unit)
     ) {
         item {
             Column(Modifier.padding(top = 8.dp)) {
-                Text(t("Découvrir", "Discover"), style = MaterialTheme.typography.headlineLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Découvrir", "Discover"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.FilledTonalButton(onClick = { onMap(group) }) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Map, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(t("Carte", "Map"))
+                    }
+                }
                 Text(t("Monuments, restos, hôtels, commerces — autour de vous.",
                        "Sights, food, hotels, shops — around you."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

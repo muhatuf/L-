@@ -57,6 +57,7 @@ private sealed interface Detail {
     data class PlacePage(val place: GuidePlace) : Detail
     data object Evening : Detail
     data object Rainy : Detail
+    data class MapPage(val layer: String) : Detail
     data object Escale : Detail
 }
 
@@ -65,7 +66,8 @@ fun App() {
     var french by remember { mutableStateOf(LangPrefs.load()) }
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx)
-            .components { add(KtorNetworkFetcherFactory()) }
+            // Our own client, so image and map-tile requests identify the app (OSM requires it).
+            .components { add(KtorNetworkFetcherFactory(httpClient = { io.github.muhatuf.lhgo.platform.createHttpClient() })) }
             .crossfade(true)
             .build()
     }
@@ -102,6 +104,8 @@ fun App() {
                     is Detail.PlacePage -> PlaceDetail(top.place, padding, ::pop)
                     Detail.Evening -> io.github.muhatuf.lhgo.ui.now.EveningScreen(padding, ::pop,
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
+                    is Detail.MapPage -> io.github.muhatuf.lhgo.ui.map.MapScreen(padding, top.layer, ::pop,
+                        onPlace = { push(Detail.PlacePage(it)) })
                     Detail.Rainy -> io.github.muhatuf.lhgo.ui.now.RainyScreen(padding, ::pop,
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
                     Detail.Escale -> EscaleScreen(padding, ::pop,
@@ -113,12 +117,12 @@ fun App() {
                             onPlace = { push(Detail.PlacePage(it)) },
                             onEvening = { push(Detail.Evening) },
                             onRainy = { push(Detail.Rainy) })
-                        Tab.MOVE -> MoveScreen(padding)
+                        Tab.MOVE -> MoveScreen(padding, onMap = { push(Detail.MapPage("transit")) })
                         Tab.EXPLORE -> ExploreScreen(padding, exploreTab,
                             onEvent = { push(Detail.EventPage(it)) },
                             onTrail = { push(Detail.TrailPage(it)) },
                             onEscale = { push(Detail.Escale) })
-                        Tab.DISCOVER -> DiscoverScreen(padding) { push(Detail.PlacePage(it)) }
+                        Tab.DISCOVER -> DiscoverScreen(padding, onMap = { push(Detail.MapPage(it)) }) { push(Detail.PlacePage(it)) }
                         Tab.ESSENTIALS -> EssentialsScreen(padding, french) { fr ->
                             french = fr; LangPrefs.save(fr)
                         }

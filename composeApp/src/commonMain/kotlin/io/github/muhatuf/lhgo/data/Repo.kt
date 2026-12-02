@@ -118,6 +118,19 @@ object Repo {
         }
     }
 
+    private var vehCache: Pair<kotlin.time.Instant, List<VehiclePos>>? = null
+
+    /** Live LiA vehicle positions for the map. Refreshed at most every 15 s. */
+    suspend fun vehicles(): List<VehiclePos> {
+        vehCache?.let { if (now() - it.first < 15.seconds) return it.second }
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                GtfsRt.parseVehiclePositions(client.get("https://opendata.transports-lia.fr/gtfs-rt/VehiclePosition.pb").bodyAsBytes())
+                    .also { vehCache = now() to it }
+            }.getOrNull() ?: vehCache?.second.orEmpty()
+        }
+    }
+
     /** Voi's public GBFS feed. Used only to count vehicles near the user. */
     suspend fun voiVehicles(feedUrl: String): List<VoiVehicle> = withContext(Dispatchers.Default) { runCatching {
         val types = HashMap<String, Boolean>()
