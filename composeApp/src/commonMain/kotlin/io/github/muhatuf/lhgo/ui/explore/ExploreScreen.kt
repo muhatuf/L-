@@ -73,12 +73,12 @@ private enum class When { All, Today, Weekend }
 @Composable
 fun ExploreScreen(
     contentPadding: PaddingValues,
-    initialTab: Int,
+    tab: Int,
+    onTab: (Int) -> Unit,
     onEvent: (Event) -> Unit,
     onTrail: (Trail) -> Unit,
     onEscale: () -> Unit,
 ) {
-    var tab by remember(initialTab) { mutableStateOf(initialTab) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding() + 16.dp)) {
             Text(t("Sortir", "Go out"), style = MaterialTheme.typography.headlineLarge)
@@ -86,7 +86,7 @@ fun ExploreScreen(
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(t("Agenda", "What's on"), t("Balades", "Walks"), t("Havrais", "Locals")).forEachIndexed { i, label ->
                     SegmentedButton(
-                        selected = tab == i, onClick = { tab = i },
+                        selected = tab == i, onClick = { onTab(i) },
                         shape = SegmentedButtonDefaults.itemShape(i, 3),
                     ) { Text(label) }
                 }
@@ -97,7 +97,7 @@ fun ExploreScreen(
             0 -> Agenda(bottom, onEvent)
             1 -> Walks(bottom, onTrail, onEscale)
             else -> io.github.muhatuf.lhgo.ui.stories.StoriesContent(
-                PaddingValues(bottom = contentPadding.calculateBottomPadding()), showTitle = false)
+                PaddingValues(bottom = contentPadding.calculateBottomPadding()))
         }
     }
 }

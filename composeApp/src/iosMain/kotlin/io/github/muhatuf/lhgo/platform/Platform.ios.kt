@@ -2,6 +2,12 @@
 
 package io.github.muhatuf.lhgo.platform
 
+import kotlin.math.floor
+import platform.UIKit.UIGraphicsGetImageFromCurrentImageContext
+import platform.UIKit.UIGraphicsEndImageContext
+import platform.UIKit.UIGraphicsBeginImageContextWithOptions
+import platform.CoreGraphics.CGSizeMake
+import platform.CoreGraphics.CGRectMake
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -158,32 +164,66 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
 
 // ---------------------------------------------------------------- photo picker
 
-private class PickerDelegate(private val onResult: (ByteArray?) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
+private const val FULL_SIDE = 1440.0
+private const val THUMB_SIDE = 480.0
+
+/** Redraws the image upright (drawing applies its EXIF orientation), scaled to fit [maxSide], as JPEG. */
+@OptIn(ExperimentalForeignApi::class)
+private fun UIImage.jpeg(maxSide: Double, quality: Double): Triple<ByteArray, Int, Int>? {
+    val (w0, h0) = size.useContents { width to height }
+    if (w0 <= 0.0 || h0 <= 0.0) return null
+    val k = minOf(1.0, maxSide / maxOf(w0, h0))
+    val w = floor(w0 * k).coerceAtLeast(1.0)
+    val h = floor(h0 * k).coerceAtLeast(1.0)
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(w, h), true, 1.0)
+    drawInRect(CGRectMake(0.0, 0.0, w, h))
+    val out = UIGraphicsGetImageFromCurrentImageContext()
+    UIGraphicsEndImageContext()
+    val data = out?.let { UIImageJPEGRepresentation(it, quality) } ?: return null
+    return Triple(data.toByteArray(), w.toInt(), h.toInt())
+}
+
+private fun prepare(image: UIImage): PickedPhoto? {
+    val full = image.jpeg(FULL_SIDE, 0.85) ?: return null
+    val thumb = image.jpeg(THUMB_SIDE, 0.78) ?: return null
+    return PickedPhoto(full.first, thumb.first, full.second, full.third)
+}
+
+private class PickerDelegate(private val onResult: (List<PickedPhoto>) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
     override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
         picker.dismissViewControllerAnimated(true, null)
-        val result = didFinishPicking.firstOrNull() as? PHPickerResult
-        if (result == null) {
-            onResult(null)
+        val results = didFinishPicking.filterIsInstance<PHPickerResult>()
+        if (results.isEmpty()) {
+            onResult(emptyList())
             return
         }
-        // "public.image" accepts HEIC too; re-encode to JPEG for the upload.
-        result.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data, _ ->
-            val jpeg = data?.let { UIImage.imageWithData(it) }?.let { UIImageJPEGRepresentation(it, 0.7) }
-            val bytes = jpeg?.toByteArray()
-            dispatch_async(dispatch_get_main_queue()) { onResult(bytes) }
+        val out = arrayOfNulls<PickedPhoto>(results.size)
+        var pending = results.size
+        results.forEachIndexed { i, result ->
+            // "public.image" accepts HEIC too; prepare() re-encodes to JPEG.
+            result.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data, _ ->
+                val photo = data?.let { UIImage.imageWithData(it) }?.let { prepare(it) }
+                // Collect on the main queue only, in the order the photos were picked.
+                dispatch_async(dispatch_get_main_queue()) {
+                    out[i] = photo
+                    pending -= 1
+                    if (pending == 0) onResult(out.filterNotNull())
+                }
+            }
         }
     }
 }
 
 @Composable
-actual fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit {
+actual fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit): () -> Unit {
     val latest = rememberUpdatedState(onResult)
+    val limit = rememberUpdatedState(max)
     val delegate = remember { PickerDelegate { latest.value(it) } }   // the picker holds it weakly
     return remember {
         {
             val config = PHPickerConfiguration()
             config.filter = PHPickerFilter.imagesFilter
-            config.selectionLimit = 1
+            config.selectionLimit = limit.value.coerceAtLeast(1).toLong()
             val picker = PHPickerViewController(configuration = config)
             picker.delegate = delegate
             topController()?.presentViewController(picker, animated = true, completion = null)
@@ -197,3 +237,12 @@ actual val notificationsSupported: Boolean = false
 
 @Composable
 actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit = { onResult(false) }
+
+actual fun immersiveDialogProperties() = androidx.compose.ui.window.DialogProperties(
+    usePlatformDefaultWidth = false,
+    usePlatformInsets = false,
+    scrimColor = androidx.compose.ui.graphics.Color.Black,
+)
+
+@Composable
+actual fun DarkSystemBars() {}

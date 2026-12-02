@@ -48,9 +48,16 @@ expect fun rememberShare(): (String) -> Unit
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
-/** Opens the system photo picker; delivers a JPEG (or null if cancelled). */
+/**
+ * A photo ready to share: a large JPEG (longest side 1440 px) for viewing, a
+ * small one (480 px) for grids and circles, and the large one's size. Rotation
+ * from the camera is already applied.
+ */
+class PickedPhoto(val full: ByteArray, val thumb: ByteArray, val width: Int, val height: Int)
+
+/** Opens the system photo picker for up to [max] photos; delivers them in order (empty if cancelled). */
 @Composable
-expect fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit
+expect fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit): () -> Unit
 
 /** Whether this build can post background alerts (Android only for now). */
 expect val notificationsSupported: Boolean
@@ -58,3 +65,10 @@ expect val notificationsSupported: Boolean
 /** Asks for permission to post notifications; reports whether they are allowed. */
 @Composable
 expect fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit
+
+/** For full-screen photo viewers: a dialog that also covers the status and navigation bars. */
+expect fun immersiveDialogProperties(): androidx.compose.ui.window.DialogProperties
+
+/** Call inside such a dialog: light system-bar icons over its black background. */
+@Composable
+expect fun DarkSystemBars()

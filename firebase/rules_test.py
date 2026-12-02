@@ -1,0 +1,190 @@
+"""Checks firestore.rules and storage.rules against the local Firebase emulators.
+
+Start the emulators first (from this folder, Java 21 on PATH):
+    firebase emulators:start --project demo-lhgo --only auth,firestore,storage
+then run:  python rules_test.py
+
+Everything here talks to 127.0.0.1 only; the accounts are throwaway emulator
+accounts. Data is wiped at the start of each run.
+"""
+import json
+import sys
+import time
+
+import requests
+
+HOST = "127.0.0.1"
+PROJECT = "demo-lhgo"
+BUCKET = f"{PROJECT}.appspot.com"
+AUTH = f"http://{HOST}:9099/identitytoolkit.googleapis.com/v1"
+DB = f"projects/{PROJECT}/databases/(default)"
+DOCS = f"http://{HOST}:8080/v1/{DB}/documents"
+STORAGE = f"http://{HOST}:9199/v0/b/{BUCKET}/o"
+KEY = "demo-key"
+PASSWORD = "emulator-only-1"  # throwaway, emulator only
+
+failures = []
+
+
+def check(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        failures.append(name)
+
+
+def reset():
+    requests.delete(f"http://{HOST}:8080/emulator/v1/{DB}/documents")
+    requests.delete(f"http://{HOST}:9099/emulator/v1/projects/{PROJECT}/accounts")
+
+
+def anon():
+    r = requests.post(f"{AUTH}/accounts:signUp?key={KEY}", json={"returnSecureToken": True}).json()
+    return r["localId"], r["idToken"]
+
+
+def account(email):
+    r = requests.post(f"{AUTH}/accounts:signUp?key={KEY}",
+                      json={"email": email, "password": PASSWORD, "returnSecureToken": True}).json()
+    return r["localId"], r["idToken"]
+
+
+def s(v): return {"stringValue": v}
+def i(v): return {"integerValue": str(v)}
+def b(v): return {"booleanValue": v}
+def arr(vs): return {"arrayValue": {"values": vs}}
+def m(fields): return {"mapValue": {"fields": fields}}
+
+
+def commit(tok, writes):
+    h = {"Authorization": f"Bearer {tok}"} if tok else {}
+    return requests.post(f"{DOCS}:commit?key={KEY}", headers=h, json={"writes": writes})
+
+
+def story_fields(uid, **over):
+    f = {
+        "uid": s(uid), "author": s("Léa"), "authorPhoto": s(""), "description": s("Coucher de soleil"),
+        "place": s("Plage du Havre"), "isCurated": b(True), "likes": arr([]),
+        "photos": arr([m({"url": s("u"), "thumb": s("t"), "w": i(1080), "h": i(1350)})]),
+    }
+    f.update(over)
+    return f
+
+
+def create_story(tok, doc_id, fields, server_time=True):
+    w = {"update": {"name": f"{DB}/documents/stories/{doc_id}", "fields": fields},
+         "currentDocument": {"exists": False}}
+    if server_time:
+        w["updateTransforms"] = [{"fieldPath": "timestamp", "setToServerValue": "REQUEST_TIME"}]
+    return commit(tok, [w])
+
+
+def like(tok, uid, doc_id, on=True):
+    op = "appendMissingElements" if on else "removeAllFromArray"
+    return commit(tok, [{"transform": {"document": f"{DB}/documents/stories/{doc_id}",
+                                       "fieldTransforms": [{"fieldPath": "likes", op: {"values": [s(uid)]}}]},
+                         "currentDocument": {"exists": True}}])
+
+
+def upload(tok, name, data=b"\xff\xd8\xff\xe0jpeg", ctype="image/jpeg"):
+    return requests.post(f"{STORAGE}?uploadType=media&name={requests.utils.quote(name, safe='')}",
+                         headers={"Authorization": f"Firebase {tok}", "Content-Type": ctype}, data=data)
+
+
+def main():
+    reset()
+    a_uid, a_tok = anon()
+    b_uid, b_tok = account("lea@lhgo.test")
+    c_uid, c_tok = account("tom@lhgo.test")
+
+    # Profiles
+    prof = {"fields": {"name": s("Léa"), "bio": s("Havraise"), "photo": s(""), "createdAt": i(1)}}
+    check("account creates own profile",
+          requests.patch(f"{DOCS}/users/{b_uid}", headers={"Authorization": f"Bearer {b_tok}"}, json=prof).ok)
+    check("anonymous cannot create a profile",
+          not requests.patch(f"{DOCS}/users/{a_uid}", headers={"Authorization": f"Bearer {a_tok}"}, json=prof).ok)
+    check("cannot write someone else's profile",
+          not requests.patch(f"{DOCS}/users/{b_uid}", headers={"Authorization": f"Bearer {c_tok}"}, json=prof).ok)
+    check("profiles are public", requests.get(f"{DOCS}/users/{b_uid}").ok)
+
+    # Posting
+    check("account posts with server time", create_story(b_tok, "p1", story_fields(b_uid)).ok)
+    check("anonymous cannot post", not create_story(a_tok, "p2", story_fields(a_uid)).ok)
+    check("cannot post as someone else", not create_story(c_tok, "p3", story_fields(b_uid)).ok)
+    check("cannot pre-fill likes", not create_story(b_tok, "p4", story_fields(b_uid, likes=arr([s(c_uid)]))).ok)
+    check("cannot pick own timestamp",
+          not create_story(b_tok, "p5", story_fields(b_uid, timestamp=i(9999999999999)), server_time=False).ok)
+    check("cannot post more than 6 photos",
+          not create_story(b_tok, "p6", story_fields(b_uid, photos=arr([m({"url": s("u")})] * 7))).ok)
+    check("cannot post hidden-field tricks",
+          not create_story(b_tok, "p7", story_fields(b_uid, isCurated=b(True), extra=s("x"))).ok)
+    check("text-only post needs 10+ chars",
+          not create_story(b_tok, "p8", story_fields(b_uid, photos=arr([]), description=s("court"))).ok)
+    check("text-only post with real text is fine",
+          create_story(b_tok, "p9", story_fields(b_uid, photos=arr([]), description=s("Une belle journée au Havre !"))).ok)
+
+    # Likes
+    check("anonymous can like", like(a_tok, a_uid, "p1").ok)
+    check("account can like", like(c_tok, c_uid, "p1").ok)
+    check("liking twice is refused", not like(c_tok, c_uid, "p1").ok)
+    check("cannot unlike for someone else", not like(c_tok, a_uid, "p1", on=False).ok)
+    check("cannot add someone else's like", not like(c_tok, "intruder", "p1").ok)
+    check("can unlike own like", like(c_tok, c_uid, "p1", on=False).ok)
+    forged = commit(c_tok, [{"update": {"name": f"{DB}/documents/stories/p1",
+                                        "fields": {"description": s("piraté")}},
+                             "updateMask": {"fieldPaths": ["description"]}}])
+    check("cannot edit someone's caption", not forged.ok)
+
+    # Reading
+    q = {"structuredQuery": {"from": [{"collectionId": "stories"}],
+                             "where": {"fieldFilter": {"field": {"fieldPath": "isCurated"}, "op": "EQUAL",
+                                                       "value": b(True)}},
+                             "orderBy": [{"field": {"fieldPath": "timestamp"}, "direction": "DESCENDING"}]}}
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", json=q)
+    rows = [x for x in r.json() if "document" in x] if r.ok else []
+    check("anyone reads the published feed", r.ok and len(rows) == 2)
+    check("feed shows the one like left",
+          any(len(x["document"]["fields"].get("likes", {}).get("arrayValue", {}).get("values", [])) == 1 for x in rows))
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", json={"structuredQuery": {"from": [{"collectionId": "stories"}]}})
+    check("unfiltered reads are refused", not r.ok)
+    # Account deletion looks up the posts a member liked, to take the likes back.
+    like(c_tok, c_uid, "p1")
+    liked_by = {"fieldFilter": {"field": {"fieldPath": "likes"}, "op": "ARRAY_CONTAINS", "value": s(c_uid)}}
+    published = {"fieldFilter": {"field": {"fieldPath": "isCurated"}, "op": "EQUAL", "value": b(True)}}
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", headers={"Authorization": f"Bearer {c_tok}"},
+                      json={"structuredQuery": {"from": [{"collectionId": "stories"}],
+                                                "where": {"compositeFilter": {"op": "AND", "filters": [published, liked_by]}}}})
+    check("can find the posts I liked", r.ok and sum("document" in x for x in r.json()) == 1)
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", headers={"Authorization": f"Bearer {c_tok}"},
+                      json={"structuredQuery": {"from": [{"collectionId": "stories"}], "where": liked_by}})
+    check("...but only among published posts", not r.ok)
+    check("and take my like back", like(c_tok, c_uid, "p1", on=False).ok)
+
+    # Storage
+    check("account uploads into own folder", upload(b_tok, f"stories/{b_uid}/p1/0.jpg").ok)
+    check("anonymous cannot upload", not upload(a_tok, f"stories/{a_uid}/x/0.jpg").ok)
+    check("cannot upload into someone else's folder", not upload(c_tok, f"stories/{b_uid}/p1/1.jpg").ok)
+    check("only JPEG", not upload(b_tok, f"stories/{b_uid}/p1/2.png", ctype="image/png").ok)
+    check("avatar upload", upload(b_tok, f"avatars/{b_uid}/1.jpg").ok)
+    name = requests.utils.quote(f"stories/{b_uid}/p1/0.jpg", safe='')
+    check("others cannot delete my photo",
+          not requests.delete(f"{STORAGE}/{name}", headers={"Authorization": f"Firebase {c_tok}"}).ok)
+    check("photos are public", requests.get(f"{STORAGE}/{name}?alt=media").ok)
+    check("I can delete my photo", requests.delete(f"{STORAGE}/{name}", headers={"Authorization": f"Firebase {b_tok}"}).ok)
+
+    # Deleting
+    check("others cannot delete my post",
+          not requests.delete(f"{DOCS}/stories/p1", headers={"Authorization": f"Bearer {c_tok}"}).ok)
+    check("I can delete my post",
+          requests.delete(f"{DOCS}/stories/p1", headers={"Authorization": f"Bearer {b_tok}"}).ok)
+
+    # Anonymous -> account keeps the same id
+    r = requests.post(f"{AUTH}/accounts:update?key={KEY}",
+                      json={"idToken": a_tok, "email": "anon@lhgo.test", "password": PASSWORD, "returnSecureToken": True}).json()
+    check("linking keeps the anonymous id", r.get("localId") == a_uid and "idToken" in r)
+
+    print(f"\n{len(failures)} failure(s)")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

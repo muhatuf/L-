@@ -1,5 +1,12 @@
 package io.github.muhatuf.lhgo.platform
 
+import kotlin.math.roundToInt
+import androidx.compose.runtime.rememberUpdatedState
+import android.net.Uri
+import android.media.ExifInterface
+import android.graphics.Matrix
+import android.graphics.ImageDecoder
+import android.graphics.Canvas
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -131,32 +138,85 @@ actual fun rememberShare(): (String) -> Unit {
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
 
 @Composable
-actual fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit {
+actual fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit): () -> Unit {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) { onResult(null); return@rememberLauncherForActivityResult }
-        scope.launch {
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching {
-                    val cr = ctx.contentResolver
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    // Downscale to ~1600 px: plenty for a phone, and kind to people's data plans.
-                    var sample = 1
-                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-                    val bmp = cr.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-                    } ?: return@runCatching null
-                    ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
-                }.getOrNull()
+    val latest = rememberUpdatedState(onResult)
+    val handle: (List<Uri>) -> Unit = { uris ->
+        if (uris.isEmpty()) latest.value(emptyList())
+        else scope.launch {
+            val photos = withContext(Dispatchers.Default) {
+                uris.take(max).mapNotNull { runCatching { preparePhoto(ctx, it) }.getOrNull() }
             }
-            onResult(bytes)
+            latest.value(photos)
         }
     }
-    return remember(launcher) {
-        { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    // Contracts are remembered: a new instance would re-register the launcher on every recomposition.
+    val singleContract = remember { ActivityResultContracts.PickVisualMedia() }
+    val multiContract = remember(max) { ActivityResultContracts.PickMultipleVisualMedia(max.coerceAtLeast(2)) }
+    val single = rememberLauncherForActivityResult(singleContract) { handle(listOfNotNull(it)) }
+    val multi = rememberLauncherForActivityResult(multiContract) { handle(it) }
+    return remember(single, multi, max) {
+        {
+            val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            if (max <= 1) single.launch(request) else multi.launch(request)
+        }
     }
+}
+
+private const val FULL_SIDE = 1440
+private const val THUMB_SIDE = 480
+
+/** Upright, downscaled JPEGs: big enough for a phone screen, kind to data plans. */
+private fun preparePhoto(ctx: Context, uri: Uri): PickedPhoto? {
+    val full = decodeUpright(ctx, uri, FULL_SIDE)?.scaledDown(FULL_SIDE) ?: return null
+    val thumb = full.scaledDown(THUMB_SIDE)
+    return PickedPhoto(full.toJpeg(85), thumb.toJpeg(78), full.width, full.height)
+}
+
+private fun decodeUpright(ctx: Context, uri: Uri, maxSide: Int): Bitmap? {
+    val cr = ctx.contentResolver
+    if (Build.VERSION.SDK_INT >= 28) {
+        // ImageDecoder applies the camera's EXIF rotation and decodes straight to a smaller size.
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, uri)) { decoder, info, _ ->
+            val w = info.size.width
+            val h = info.size.height
+            val k = maxSide.toDouble() / maxOf(w, h)
+            if (k < 1.0) decoder.setTargetSize((w * k).roundToInt().coerceAtLeast(1), (h * k).roundToInt().coerceAtLeast(1))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    val raw = cr.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+    } ?: return null
+    val degrees = cr.openInputStream(uri)?.use {
+        when (runCatching { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270
+            else -> 0
+        }
+    } ?: 0
+    if (degrees == 0) return raw
+    return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
+}
+
+private fun Bitmap.scaledDown(maxSide: Int): Bitmap {
+    val k = maxSide.toDouble() / maxOf(width, height)
+    if (k >= 1.0) return this
+    return Bitmap.createScaledBitmap(this, (width * k).roundToInt().coerceAtLeast(1), (height * k).roundToInt().coerceAtLeast(1), true)
+}
+
+private fun Bitmap.toJpeg(quality: Int): ByteArray {
+    // JPEG has no transparency: flatten onto white rather than black.
+    val src = if (!hasAlpha()) this else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(this@toJpeg, 0f, 0f, null) }
+    }
+    return ByteArrayOutputStream().also { src.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
 }
 
 actual val notificationsSupported: Boolean = true
@@ -172,6 +232,21 @@ actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Un
                 ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             ) onResult(true)
             else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}
+
+actual fun immersiveDialogProperties() =
+    androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+
+@Composable
+actual fun DarkSystemBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
     }
 }

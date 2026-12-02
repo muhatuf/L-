@@ -59,6 +59,10 @@ private sealed interface Detail {
     data object Rainy : Detail
     data class MapPage(val layer: String) : Detail
     data object Escale : Detail
+    data object Compose : Detail
+    data object Account : Detail
+    data class Profile(val uid: String) : Detail
+    data class Post(val story: io.github.muhatuf.lhgo.data.Story) : Detail
 }
 
 @Composable
@@ -80,9 +84,19 @@ fun App() {
             fun push(d: Detail) { stack.add(d) }
             fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 
+            val communityNav = remember {
+                io.github.muhatuf.lhgo.ui.stories.CommunityNav(
+                    compose = { push(Detail.Compose) },
+                    account = { push(Detail.Account) },
+                    profile = { uid -> push(Detail.Profile(uid)) },
+                    post = { s -> push(Detail.Post(s)) },
+                )
+            }
+
             PlatformBackHandler(enabled = stack.isNotEmpty()) { pop() }
             PlatformBackHandler(enabled = stack.isEmpty() && tab != Tab.NOW) { tab = Tab.NOW }
 
+            CompositionLocalProvider(io.github.muhatuf.lhgo.ui.stories.LocalCommunityNav provides communityNav) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
@@ -110,6 +124,10 @@ fun App() {
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
                     Detail.Escale -> EscaleScreen(padding, ::pop,
                         onTrail = { push(Detail.TrailPage(it)) }, onEvent = { push(Detail.EventPage(it)) })
+                    Detail.Compose -> io.github.muhatuf.lhgo.ui.stories.ComposeScreen(padding, ::pop, onPosted = ::pop)
+                    Detail.Account -> io.github.muhatuf.lhgo.ui.account.AccountScreen(padding, ::pop)
+                    is Detail.Profile -> io.github.muhatuf.lhgo.ui.account.ProfileScreen(top.uid, padding, ::pop)
+                    is Detail.Post -> io.github.muhatuf.lhgo.ui.stories.PostScreen(top.story, padding, ::pop)
                     null -> when (tab) {
                         Tab.NOW -> NowScreen(padding,
                             onEvent = { push(Detail.EventPage(it)) },
@@ -118,7 +136,7 @@ fun App() {
                             onEvening = { push(Detail.Evening) },
                             onRainy = { push(Detail.Rainy) })
                         Tab.MOVE -> MoveScreen(padding, onMap = { push(Detail.MapPage("transit")) })
-                        Tab.EXPLORE -> ExploreScreen(padding, exploreTab,
+                        Tab.EXPLORE -> ExploreScreen(padding, exploreTab, onTab = { exploreTab = it },
                             onEvent = { push(Detail.EventPage(it)) },
                             onTrail = { push(Detail.TrailPage(it)) },
                             onEscale = { push(Detail.Escale) })
@@ -137,6 +155,7 @@ fun App() {
                     )
                 }
               }
+            }
             }
         }
     }

@@ -22,24 +22,32 @@
 <body>
 <main>
   <h1>LH GO — Confidentialité</h1>
-  <p class="muted">Dernière mise à jour : 2 décembre 2026 · <a href="#en">English below</a></p>
+  <p class="muted">Dernière mise à jour : 3 décembre 2026 · <a href="#en">English below</a></p>
 
   <section>
     <h2>En bref</h2>
-    <p>LH GO n'a ni compte utilisateur, ni publicité, ni pistage. Nous ne vendons et ne partageons aucune donnée.</p>
+    <p>LH GO n'a ni publicité ni pistage. Nous ne vendons et ne partageons aucune donnée. Un compte n'est nécessaire que pour publier des photos ; tout le reste de l'app fonctionne sans.</p>
 
     <h2>Localisation</h2>
     <p>Si vous l'autorisez, l'app utilise votre position <strong>uniquement sur votre téléphone</strong>, pour classer par distance les arrêts, défibrillateurs, toilettes et services. Votre position n'est jamais envoyée à nos serveurs ni enregistrée. Sans autorisation, l'app utilise le centre-ville.</p>
 
-    <h2>Histoires et photos (onglet Havrais)</h2>
-    <p>Si vous publiez une histoire, son titre, son texte, le prénom ou pseudo que vous choisissez et la photo éventuelle sont envoyés à notre base Google Firebase (serveurs Google). Chaque publication est relue avant d'être visible. Pour cela, l'app crée un identifiant anonyme Firebase, sans nom ni adresse e-mail. Les signalements que vous envoyez contiennent uniquement l'identifiant de l'histoire signalée.</p>
-    <p>Pour faire retirer une publication, écrivez-nous (voir Contact).</p>
+    <h2>Compte (facultatif)</h2>
+    <p>Pour publier, vous créez un compte avec une adresse e-mail et un mot de passe, gérés par Google Firebase Authentication (serveurs Google). Votre adresse e-mail sert uniquement à vous connecter et à réinitialiser votre mot de passe : elle n'est jamais affichée, ni utilisée pour vous écrire autre chose. Nous ne voyons jamais votre mot de passe.</p>
+    <p>Votre profil est public : le prénom ou pseudo choisi, la courte bio et la photo de profil éventuelles, et le mois d'inscription.</p>
+
+    <h2>Publications et photos (Sortir → Havrais)</h2>
+    <p>Vos publications (photos, légende, lieu que vous indiquez) sont stockées dans notre base Google Firebase et visibles par tous dans l'app dès leur envoi. Les photos sont réduites sur votre téléphone avant l'envoi, ce qui retire leurs métadonnées (position GPS, modèle d'appareil). Le lieu n'est jamais ajouté automatiquement : c'est vous qui le choisissez.</p>
+    <p>Un « J'aime » enregistre votre identifiant Firebase dans la publication. Sans compte, l'app utilise pour cela un identifiant anonyme, sans nom ni adresse e-mail. Avec un compte, c'est celui de votre profil.</p>
+    <p>Les signalements contiennent l'identifiant de la publication signalée et le motif choisi. Une publication signalée disparaît aussitôt sur votre téléphone ; nous pouvons la retirer pour tous.</p>
+
+    <h2>Supprimer vos données</h2>
+    <p>Vous pouvez supprimer une publication depuis son menu « ⋯ ». Pour supprimer votre compte : Sortir → Havrais → votre photo → Supprimer mon compte. Cela efface aussitôt votre compte, votre profil, toutes vos publications et leurs photos, ainsi que vos « J'aime ».</p>
 
     <h2>Données de la ville</h2>
     <p>Les horaires, la météo, les événements et les lieux viennent de sources ouvertes publiques (LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme). Pour les obtenir, l'app contacte ces services comme le ferait un navigateur ; ils peuvent voir votre adresse IP, comme pour toute page web.</p>
 
     <h2>Stockage sur votre téléphone</h2>
-    <p>L'app garde une copie des dernières données pour fonctionner hors ligne, ainsi que votre choix de langue et les histoires que vous avez masquées. Désinstaller l'app supprime tout.</p>
+    <p>L'app garde une copie des dernières données pour fonctionner hors ligne, votre choix de langue, vos favoris, les publications et auteurs que vous avez masqués, et votre session de connexion. Désinstaller l'app supprime tout cela (mais pas votre compte : supprimez-le d'abord dans l'app).</p>
 
     <h2>Contact</h2>
     <p>Questions ou demandes de retrait : ouvrez un ticket sur <a href="https://github.com/muhatuf/L-/issues">github.com/muhatuf/L-/issues</a>.</p>
@@ -48,20 +56,28 @@
   <h1 id="en" style="margin-top:40px">LH GO — Privacy</h1>
   <section>
     <h2>In short</h2>
-    <p>LH GO has no user accounts, no ads and no tracking. We never sell or share data.</p>
+    <p>LH GO has no ads and no tracking. We never sell or share data. You only need an account to post photos; everything else works without one.</p>
 
     <h2>Location</h2>
     <p>If you allow it, the app uses your location <strong>on your phone only</strong>, to sort stops, defibrillators, toilets and services by distance. It is never sent to our servers or stored. Without permission, the app uses the city centre.</p>
 
-    <h2>Stories and photos (Locals tab)</h2>
-    <p>If you post a story, its title, text, the first name or nickname you choose and any photo are sent to our Google Firebase database (Google servers). Every post is reviewed before it becomes visible. To do this the app creates an anonymous Firebase ID, with no name or e-mail. Reports you send contain only the reported story's ID.</p>
-    <p>To have a post removed, contact us (see Contact).</p>
+    <h2>Account (optional)</h2>
+    <p>To post, you create an account with an email address and a password, handled by Google Firebase Authentication (Google servers). Your email is only used to sign in and to reset your password: it is never shown, and never used to write to you about anything else. We never see your password.</p>
+    <p>Your profile is public: the first name or nickname you choose, your short bio and profile photo if you add them, and the month you joined.</p>
+
+    <h2>Posts and photos (Go out → Locals)</h2>
+    <p>Your posts (photos, caption, the place you name) are stored in our Google Firebase database and visible to everyone in the app as soon as you post them. Photos are resized on your phone before upload, which strips their metadata (GPS position, camera model). The place is never added automatically: you choose it.</p>
+    <p>A like stores your Firebase ID in the post. Without an account the app uses an anonymous ID for this, with no name or email; with an account, it is your profile's ID.</p>
+    <p>Reports contain the reported post's ID and the reason you pick. A reported post disappears from your phone at once; we may remove it for everyone.</p>
+
+    <h2>Deleting your data</h2>
+    <p>You can delete a post from its "⋯" menu. To delete your account: Go out → Locals → your photo → Delete my account. This immediately erases your account, your profile, all your posts and their photos, and your likes.</p>
 
     <h2>City data</h2>
     <p>Timetables, weather, events and places come from public open-data sources (LiA, City of Le Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, the tourist office). The app contacts these services like a browser would; they may see your IP address, as with any web page.</p>
 
     <h2>On your phone</h2>
-    <p>The app keeps a copy of the latest data to work offline, plus your language choice and the stories you have hidden. Uninstalling the app deletes all of it.</p>
+    <p>The app keeps a copy of the latest data to work offline, your language choice, your favourites, the posts and authors you have hidden, and your sign-in session. Uninstalling the app deletes all of that (but not your account: delete it in the app first).</p>
 
     <h2>Contact</h2>
     <p>Questions or removal requests: open an issue at <a href="https://github.com/muhatuf/L-/issues">github.com/muhatuf/L-/issues</a>.</p>

@@ -1,16 +1,37 @@
 rules_version = '2';
-// LH GO story photos.
+// LH GO photos.
 // Paste into Firebase console > Storage > Rules, then Publish.
-// Signed-in users may upload one JPEG under stories/, max 5 MB. Files are
-// readable through their tokenised download URL; nothing can be overwritten.
+//
+// Each account can only write inside its own folders, JPEG only, with size
+// limits; it can delete its own files (post or account deletion). Files are
+// readable through their tokenised download URLs. Nothing can be overwritten.
 service firebase.storage {
   match /b/{bucket}/o {
+    function hasAccount() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Post photos: stories/{uid}/{postId}/{n}.jpg (+ {n}_t.jpg thumbnails)
+    match /stories/{uid}/{post}/{file} {
+      allow read: if true;
+      allow create: if hasAccount() && request.auth.uid == uid
+        && request.resource.size < 3 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Profile photos: avatars/{uid}/{file}.jpg
+    match /avatars/{uid}/{file} {
+      allow read: if true;
+      allow create: if hasAccount() && request.auth.uid == uid
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Photos from before accounts existed: still readable, no new uploads.
     match /stories/{file} {
       allow read: if true;
-      allow create: if request.auth != null
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType == 'image/jpeg';
-      allow update, delete: if false;
     }
   }
 }

@@ -20,7 +20,7 @@ val generateFirebaseConfig by tasks.registering {
         rootProject.file("legacy-android-app/google-services.json"),
     )
     inputs.files(candidates.filter { it.exists() })
-    inputs.property("env", listOf("FIREBASE_PROJECT_ID", "FIREBASE_API_KEY", "FIREBASE_BUCKET", "LHGO_DATA_URL")
+    inputs.property("env", listOf("FIREBASE_PROJECT_ID", "FIREBASE_API_KEY", "FIREBASE_BUCKET", "FIREBASE_EMULATOR", "LHGO_DATA_URL")
         .joinToString { System.getenv(it) ?: "" })
     outputs.dir(firebaseConfigDir)
     doLast {
@@ -29,6 +29,9 @@ val generateFirebaseConfig by tasks.registering {
         var bucket = System.getenv("FIREBASE_BUCKET") ?: ""
         // Where the app reads the pipeline output. Override only for local testing.
         val dataUrl = System.getenv("LHGO_DATA_URL") ?: "https://raw.githubusercontent.com/muhatuf/L-/data/"
+        // Host of a local Firebase Emulator Suite (e.g. 10.0.2.2 from the Android
+        // emulator). Only for testing: never set it for a build you hand out.
+        val emulator = System.getenv("FIREBASE_EMULATOR") ?: ""
         candidates.firstOrNull { it.exists() }?.let { f ->
             @Suppress("UNCHECKED_CAST")
             val json = JsonSlurper().parse(f) as Map<String, Any?>
@@ -50,6 +53,7 @@ val generateFirebaseConfig by tasks.registering {
                 "    const val PROJECT_ID = $q$project$q",
                 "    const val API_KEY = $q$key$q",
                 "    const val BUCKET = $q$bucket$q",
+                "    const val EMULATOR = $q$emulator$q",
                 "    val enabled get() = PROJECT_ID.isNotEmpty() && API_KEY.isNotEmpty()",
                 "}",
                 "",

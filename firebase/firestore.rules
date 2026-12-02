@@ -1,30 +1,74 @@
 rules_version = '2';
-// LH GO community stories.
+// LH GO community: stories (photo posts), likes and public profiles.
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
 //
-// - Anyone can read published stories (isCurated == true).
-// - A signed-in user (the app signs in anonymously) can post a story, which is
-//   published straight away (isCurated == true), with sane sizes.
+// - Anyone can read published stories (isCurated == true) and profiles.
+// - Posting needs a real account (email + password), not the anonymous
+//   session the app uses for likes. A post is published straight away.
+// - A like adds or removes exactly the liker's own id, nothing else.
+// - Authors can delete their own posts and profile (account deletion).
 // - To hide a story, set isCurated to false (boolean) in the console.
 // - Anyone signed in can file a report; nobody can read reports from the app.
-// - Nothing can be edited or deleted from the app.
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() { return request.auth != null; }
+    function hasAccount() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // One like toggled by the caller: their id added or removed, and only that.
+    function likeChange(before, after) {
+      let me = [request.auth.uid].toSet();
+      let added = after.toSet().difference(before.toSet());
+      let removed = before.toSet().difference(after.toSet());
+      return after.size() <= 50000 && (
+        (added == me && removed.size() == 0 && after.size() == before.size() + 1) ||
+        (removed == me && added.size() == 0 && after.size() == before.size() - 1));
+    }
+
     match /stories/{id} {
-      allow read: if resource.data.isCurated == true;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['title', 'description', 'author', 'timestamp', 'isCurated', 'imageUrls'])
+      allow read: if resource.data.isCurated == true || isOwner(resource.data.get('uid', ''));
+
+      allow create: if hasAccount()
+        && request.resource.data.keys().hasOnly(
+             ['uid', 'author', 'authorPhoto', 'description', 'place', 'photos', 'timestamp', 'isCurated', 'likes'])
+        && request.resource.data.uid == request.auth.uid
         && request.resource.data.isCurated == true
-        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
-        && request.resource.data.description is string && request.resource.data.description.size() <= 2000
-        && request.resource.data.author is string && request.resource.data.author.size() <= 40
-        && request.resource.data.imageUrls is list && request.resource.data.imageUrls.size() <= 1;
-      allow update, delete: if false;
+        && request.resource.data.likes is list && request.resource.data.likes.size() == 0
+        && request.resource.data.author is string
+        && request.resource.data.author.size() > 0 && request.resource.data.author.size() <= 40
+        && request.resource.data.authorPhoto is string && request.resource.data.authorPhoto.size() <= 600
+        && request.resource.data.description is string && request.resource.data.description.size() <= 2200
+        && request.resource.data.place is string && request.resource.data.place.size() <= 80
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 6
+        && (request.resource.data.photos.size() > 0 || request.resource.data.description.size() >= 10)
+        // Set by the server (REQUEST_TIME), so nobody can date a post into the future.
+        && request.resource.data.timestamp == request.time;
+
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && request.resource.data.likes is list
+        && likeChange(resource.data.get('likes', []), request.resource.data.likes);
+
+      allow delete: if isOwner(resource.data.get('uid', ''));
+    }
+
+    match /users/{uid} {
+      allow read: if true;
+      allow create, update: if isOwner(uid) && hasAccount()
+        && request.resource.data.keys().hasOnly(['name', 'bio', 'photo', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.bio is string && request.resource.data.bio.size() <= 160
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 600
+        && request.resource.data.createdAt is int;
+      allow delete: if isOwner(uid);
     }
 
     match /reports/{id} {
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['storyId', 'reason', 'timestamp']);
       allow read, update, delete: if false;
     }
