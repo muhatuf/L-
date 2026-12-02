@@ -315,7 +315,8 @@ def lia_alerts(s) -> list[dict[str, Any]]:
         periods = [(p.start or 0, p.end or 0) for p in a.active_period]
         if periods and not any(st <= ts_now and (en == 0 or en >= ts_now) for st, en in periods):
             continue
-        routes = sorted({ie.route_id for ie in a.informed_entity if ie.route_id})
+        routes = sorted({ie.route_id or ie.trip.route_id for ie in a.informed_entity if ie.route_id or ie.trip.route_id})
+        stops = sorted({ie.stop_id for ie in a.informed_entity if ie.stop_id})
         title, text = _tr(a.header_text), _tr(a.description_text)
         # The operator occasionally publishes test messages to the live feed.
         if re.match(r"\s*test\b", text, re.I) or re.match(r"\s*test\b", title, re.I):
@@ -325,6 +326,7 @@ def lia_alerts(s) -> list[dict[str, Any]]:
             "title": title,
             "text": text[:600],
             "routes": routes,
+            "stops": stops,
             "effect": gtfs_realtime_pb2.Alert.Effect.Name(a.effect) if a.effect else "UNKNOWN_EFFECT",
         })
     return out

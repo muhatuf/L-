@@ -1,5 +1,6 @@
 package io.github.muhatuf.lhgo.ui.essentials
 
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -215,6 +216,11 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
             }
         }
 
+        if (io.github.muhatuf.lhgo.platform.notificationsSupported) {
+            item { SectionTitle(t("Alertes", "Alerts")) }
+            item { AlertsCard() }
+        }
+
         item { SectionTitle(t("Langue", "Language")) }
         item {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -250,3 +256,31 @@ private val Credits = listOf(
     "Ministère de l'Économie" to "Prix des carburants — Licence Ouverte",
     "Office de Tourisme Le Havre Étretat" to "Agenda des événements · lehavre-etretat-tourisme.com",
 )
+
+@Composable
+private fun AlertsCard() {
+    val on = io.github.muhatuf.lhgo.data.Alerts.enabled
+    var denied by remember { mutableStateOf(false) }
+    val ask = io.github.muhatuf.lhgo.platform.rememberNotificationPermission { ok ->
+        denied = !ok
+        io.github.muhatuf.lhgo.data.Alerts.set(ok)
+    }
+    LCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconDot(Icons.Rounded.NotificationsActive, Manche)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("Me prévenir", "Notify me"), style = MaterialTheme.typography.titleSmall)
+                Text(t("Perturbations sur les lignes de vos arrêts favoris, vos événements enregistrés le soir même, et les très belles journées plage. Rien d'autre.",
+                       "Disruptions on the lines of your saved stops, your saved events on the day, and excellent beach days. Nothing else."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (denied) Text(t("Notifications refusées : activez-les dans les réglages du téléphone.",
+                                   "Notifications are blocked: allow them in the phone settings."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            androidx.compose.material3.Switch(checked = on, onCheckedChange = {
+                if (it) ask() else io.github.muhatuf.lhgo.data.Alerts.set(false)
+            })
+        }
+    }
+}

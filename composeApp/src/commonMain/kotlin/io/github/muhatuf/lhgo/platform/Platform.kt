@@ -51,3 +51,10 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 /** Opens the system photo picker; delivers a JPEG (or null if cancelled). */
 @Composable
 expect fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit
+
+/** Whether this build can post background alerts (Android only for now). */
+expect val notificationsSupported: Boolean
+
+/** Asks for permission to post notifications; reports whether they are allowed. */
+@Composable
+expect fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit

@@ -190,3 +190,10 @@ actual fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit {
         }
     }
 }
+
+// Background alerts on iOS need native notification + background-fetch code;
+// not built yet, so the setting is hidden there.
+actual val notificationsSupported: Boolean = false
+
+@Composable
+actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit = { onResult(false) }

@@ -158,3 +158,20 @@ actual fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit {
         { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     }
 }
+
+actual val notificationsSupported: Boolean = true
+
+@Composable
+actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult(it) }
+    return remember(launcher) {
+        {
+            // Before Android 13 posting needs no runtime permission.
+            if (Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ) onResult(true)
+            else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}

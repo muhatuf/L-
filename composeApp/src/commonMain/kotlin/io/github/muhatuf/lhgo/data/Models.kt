@@ -125,6 +125,7 @@ data class LiaAlert(
     val title: String = "",
     val text: String = "",
     val routes: List<String> = emptyList(),
+    val stops: List<String> = emptyList(),
     val effect: String = "",
 )
 
