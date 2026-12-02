@@ -238,6 +238,8 @@ actual val notificationsSupported: Boolean = false
 @Composable
 actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit = { onResult(false) }
 
+// usePlatformInsets and scrimColor are still marked experimental in Compose Multiplatform.
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 actual fun immersiveDialogProperties() = androidx.compose.ui.window.DialogProperties(
     usePlatformDefaultWidth = false,
     usePlatformInsets = false,
