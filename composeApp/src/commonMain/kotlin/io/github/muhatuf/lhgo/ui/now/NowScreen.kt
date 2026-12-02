@@ -1,5 +1,6 @@
 package io.github.muhatuf.lhgo.ui.now
 
+import io.github.muhatuf.lhgo.util.cityName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -365,7 +366,7 @@ fun EventChipCard(e: Event, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(e.venue ?: e.city ?: "", style = MaterialTheme.typography.bodySmall,
+        Text(e.venue ?: cityName(e.city), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

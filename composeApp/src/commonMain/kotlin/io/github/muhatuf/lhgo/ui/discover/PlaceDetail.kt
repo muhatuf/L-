@@ -1,5 +1,6 @@
 package io.github.muhatuf.lhgo.ui.discover
 
+import io.github.muhatuf.lhgo.util.cityName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,7 +163,7 @@ fun PlaceDetail(p: GuidePlace, bottomPadding: PaddingValues, onBack: () -> Unit)
             if (p.description.isNotBlank()) Text(p.description, style = MaterialTheme.typography.bodyLarge)
 
             LCard(color = MaterialTheme.colorScheme.surfaceContainer) {
-                val address = listOf(p.address, p.city.lowercase().replaceFirstChar { it.uppercase() })
+                val address = listOf(p.address, cityName(p.city))
                     .filter { it.isNotBlank() }.joinToString(", ")
                 if (address.isNotBlank()) {
                     ListRow(address, leading = { Icon(Icons.Rounded.Place, null, tint = MaterialTheme.colorScheme.primary) },

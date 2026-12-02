@@ -1,5 +1,6 @@
 package io.github.muhatuf.lhgo.ui.explore
 
+import io.github.muhatuf.lhgo.util.cityName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -196,7 +197,7 @@ private fun EventRow(e: Event, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(e.venue, e.city).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                Text(listOfNotNull(e.venue, e.city?.let { cityName(it) }).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

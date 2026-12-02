@@ -32,3 +32,28 @@ fun formatDistance(m: Double): String = when {
 
 /** 4.5 km/h, the pace of someone looking around. */
 fun walkMinutes(m: Double): Int = maxOf(1, (m / 75.0).roundToInt())
+
+/**
+ * "LE HAVRE" -> "Le Havre", "SAINTE-ADRESSE" -> "Sainte-Adresse",
+ * "GONFREVILLE-L'ORCHER" -> "Gonfreville-l'Orcher". Mixed-case input is left alone.
+ */
+fun cityName(raw: String?): String {
+    val s = raw?.trim().orEmpty()
+    if (s.isEmpty() || s != s.uppercase()) return s
+    val small = setOf("de", "du", "des", "la", "le", "les", "sur", "en", "l", "d")
+    val out = StringBuilder()
+    var word = StringBuilder()
+    var first = true
+    fun flush(sep: Char?) {
+        if (word.isNotEmpty()) {
+            val w = word.toString().lowercase()
+            out.append(if (!first && w in small) w else w.replaceFirstChar { it.uppercase() })
+            first = false
+            word = StringBuilder()
+        }
+        if (sep != null) out.append(sep)
+    }
+    for (c in s) if (c == ' ' || c == '-' || c == '\'' || c == '’') flush(c) else word.append(c)
+    flush(null)
+    return out.toString()
+}

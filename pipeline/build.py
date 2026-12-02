@@ -55,7 +55,11 @@ def run_transit(out: str) -> None:
 
 def run_guide(out: str) -> None:
     path = os.path.join(out, "guide.json")
-    data = guide.build(read_json(path))
+    try:
+        data = guide.build(read_json(path))
+    except RuntimeError as exc:
+        log.warning("guide not rebuilt, keeping the previous file: %s", exc)
+        return
     if len(data["places"]) < 200:
         raise SystemExit(f"guide: only {len(data['places'])} places — refusing to publish")
     write_json(path, data)

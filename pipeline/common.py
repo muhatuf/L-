@@ -23,6 +23,22 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("lhgo")
 
 
+class _GitHubAnnotations(logging.Handler):
+    """In GitHub Actions, warnings become public annotations: raw logs need a
+    login to read, annotations don't, so failures are diagnosable from anywhere."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        level = "error" if record.levelno >= logging.ERROR else "warning"
+        msg = self.format(record).replace("%", "%25").replace(chr(13), "%0D").replace(chr(10), "%0A")
+        print(f"::{level} title=pipeline::{msg[:900]}", flush=True)
+
+
+if os.environ.get("GITHUB_ACTIONS") == "true":
+    _h = _GitHubAnnotations(level=logging.WARNING)
+    _h.setFormatter(logging.Formatter("%(name)s: %(message)s"))
+    log.addHandler(_h)   # our own warnings only, not urllib3 retry noise
+
+
 def http() -> requests.Session:
     s = requests.Session()
     s.headers["User-Agent"] = USER_AGENT

@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import time
 import unicodedata
 import zipfile
 from datetime import datetime, timedelta
@@ -62,7 +63,15 @@ OSM_KINDS: dict[str, tuple[str, str]] = {
 # Le Havre, Sainte-Adresse and the inner suburbs.
 BBOX = (49.465, 0.055, 49.555, 0.235)
 
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+# Public Overpass mirrors. Shared CI runners get rate-limited by the main one,
+# so try them all, a few rounds, before giving up.
+OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+]
+MIN_OSM_PLACES = 300
 
 UNESCO_URL = "https://data.lehavreseinemetropole.fr/api/v1/file/data/50/PERIMETRE_UNESCO/json"
 
@@ -288,14 +297,21 @@ def openstreetmap() -> list[dict[str, Any]]:
 out center tags;"""
     session = http()
     data = None
-    for url in OVERPASS:
-        try:
-            r = session.post(url, data={"data": q}, timeout=180)
-            r.raise_for_status()
-            data = r.json()
+    for attempt in range(3):
+        for url in OVERPASS:
+            try:
+                r = session.post(url, data={"data": q}, timeout=90)
+                r.raise_for_status()
+                candidate = r.json()
+                if len(candidate.get("elements", [])) >= MIN_OSM_PLACES:
+                    data = candidate
+                    break
+                log.warning("overpass %s returned only %d elements", url, len(candidate.get("elements", [])))
+            except Exception as exc:
+                log.warning("overpass %s failed (round %d): %s", url, attempt + 1, str(exc)[:200])
+        if data is not None:
             break
-        except Exception as exc:
-            log.warning("overpass %s failed: %s", url, exc)
+        time.sleep(20 * (attempt + 1))
     if data is None:
         raise RuntimeError("all Overpass endpoints failed")
 
@@ -417,6 +433,10 @@ def build(previous: dict[str, Any] | None) -> dict[str, Any]:
     except Exception as exc:
         log.warning("OpenStreetMap failed, keeping previous: %s", exc)
         osm = [p for p in prev_by_id.values() if p.get("source") == "osm"]
+    if len(osm) < MIN_OSM_PLACES:
+        # Publishing a guide without OSM silently drops ~900 places and every
+        # "open now" schedule. Better to keep yesterday's complete file.
+        raise RuntimeError(f"only {len(osm)} OpenStreetMap places — not publishing a partial guide")
 
     places = merge(ot, osm)
 

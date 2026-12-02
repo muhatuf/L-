@@ -1,5 +1,6 @@
 package io.github.muhatuf.lhgo.ui.discover
 
+import io.github.muhatuf.lhgo.util.cityName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -281,7 +282,7 @@ private fun SightCard(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(listOf(kindLabel(p.kind, fr), p.city.lowercase().replaceFirstChar { it.uppercase() })
+            Text(listOf(kindLabel(p.kind, fr), cityName(p.city))
                 .filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f))
