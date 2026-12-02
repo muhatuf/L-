@@ -63,7 +63,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
-fun StoriesContent(contentPadding: PaddingValues) {
+fun StoriesContent(contentPadding: PaddingValues, showTitle: Boolean = true) {
     val scope = rememberCoroutineScope()
     var stories by remember { mutableStateOf<List<Story>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -86,7 +86,7 @@ fun StoriesContent(contentPadding: PaddingValues) {
         ) {
             item {
                 Column(Modifier.padding(top = 8.dp)) {
-                    Text(t("Havrais", "Locals"), style = MaterialTheme.typography.headlineLarge)
+                    if (showTitle) Text(t("Havrais", "Locals"), style = MaterialTheme.typography.headlineLarge)
                     Text(
                         t("Vos histoires et vos photos du Havre. Chaque publication est relue avant d'apparaître.",
                           "Your stories and photos of Le Havre. Every post is reviewed before it appears."),

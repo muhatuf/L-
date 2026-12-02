@@ -85,6 +85,7 @@ object Repo {
     suspend fun events(force: Boolean = false) =
         cached("events.json", 1.hours, force, ListSerializer(Event.serializer()))
     suspend fun places() = cached("places.json", 12.hours, false, Places.serializer())
+    suspend fun guide() = cached("guide.json", 12.hours, false, Guide.serializer())
     suspend fun network() = cached("transit/network.json", 12.hours, false, Network.serializer())
     suspend fun ferries() = cached("ferries.json", 6.hours, false, Ferries.serializer())
 

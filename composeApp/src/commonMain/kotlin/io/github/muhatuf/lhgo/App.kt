@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
@@ -43,14 +43,17 @@ import io.github.muhatuf.lhgo.ui.explore.ExploreScreen
 import io.github.muhatuf.lhgo.ui.explore.TrailDetail
 import io.github.muhatuf.lhgo.ui.move.MoveScreen
 import io.github.muhatuf.lhgo.ui.now.NowScreen
-import io.github.muhatuf.lhgo.ui.stories.StoriesScreen
+import io.github.muhatuf.lhgo.ui.discover.DiscoverScreen
+import io.github.muhatuf.lhgo.ui.discover.PlaceDetail
+import io.github.muhatuf.lhgo.data.GuidePlace
 import io.github.muhatuf.lhgo.ui.theme.LhgoTheme
 
-private enum class Tab { NOW, MOVE, EXPLORE, LOCALS, ESSENTIALS }
+private enum class Tab { NOW, MOVE, DISCOVER, EXPLORE, ESSENTIALS }
 
 private sealed interface Detail {
     data class EventPage(val event: Event) : Detail
     data class TrailPage(val trail: Trail) : Detail
+    data class PlacePage(val place: GuidePlace) : Detail
     data object Escale : Detail
 }
 
@@ -82,8 +85,8 @@ fun App() {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             item(tab == Tab.NOW, Icons.Rounded.WbSunny, t("Maintenant", "Now")) { tab = Tab.NOW }
                             item(tab == Tab.MOVE, Icons.Rounded.DirectionsBus, t("Bouger", "Move")) { tab = Tab.MOVE }
+                            item(tab == Tab.DISCOVER, Icons.Rounded.TravelExplore, t("Découvrir", "Discover")) { tab = Tab.DISCOVER }
                             item(tab == Tab.EXPLORE, Icons.Rounded.Explore, t("Sortir", "Go out")) { tab = Tab.EXPLORE }
-                            item(tab == Tab.LOCALS, Icons.Rounded.Groups, t("Havrais", "Locals")) { tab = Tab.LOCALS }
                             item(tab == Tab.ESSENTIALS, Icons.Rounded.HealthAndSafety, t("Pratique", "Essentials")) { tab = Tab.ESSENTIALS }
                         }
                     }
@@ -93,6 +96,7 @@ fun App() {
                 when (val top = stack.lastOrNull()) {
                     is Detail.EventPage -> EventDetail(top.event, padding, ::pop)
                     is Detail.TrailPage -> TrailDetail(top.trail, padding, ::pop)
+                    is Detail.PlacePage -> PlaceDetail(top.place, padding, ::pop)
                     Detail.Escale -> EscaleScreen(padding, ::pop,
                         onTrail = { push(Detail.TrailPage(it)) }, onEvent = { push(Detail.EventPage(it)) })
                     null -> when (tab) {
@@ -104,13 +108,13 @@ fun App() {
                             onEvent = { push(Detail.EventPage(it)) },
                             onTrail = { push(Detail.TrailPage(it)) },
                             onEscale = { push(Detail.Escale) })
-                        Tab.LOCALS -> StoriesScreen(padding)
+                        Tab.DISCOVER -> DiscoverScreen(padding) { push(Detail.PlacePage(it)) }
                         Tab.ESSENTIALS -> EssentialsScreen(padding, french) { fr ->
                             french = fr; LangPrefs.save(fr)
                         }
                     }
                 }
-                if (stack.lastOrNull() !is Detail.EventPage) {
+                if (stack.lastOrNull() !is Detail.EventPage && stack.lastOrNull() !is Detail.PlacePage) {
                     androidx.compose.foundation.layout.Spacer(
                         androidx.compose.ui.Modifier
                             .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)

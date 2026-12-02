@@ -4,6 +4,7 @@ name: City data
 #   pulse.json            hourly   weather, sea, tides, air, beach index, fuel, alerts, bikes, ferries
 #   events.json           6-hourly agenda from the tourist office
 #   places.json           daily    toilets, AEDs, parks, car parks, heritage trails…
+#   guide.json            daily    monuments, restaurants, hotels, bars, shops (tourist office + OpenStreetMap)
 #   ferries.json          daily    Le Havre ↔ Portsmouth sailings
 #   transit/…             daily    LiA network + per-stop departures
 #
@@ -62,8 +63,8 @@ jobs:
           HOUR=$(date -u +%H)
           FULL="${{ github.event_name == 'push' || inputs.full == true }}"
           ARGS="--pulse"
-          if [ "$FULL" = "true" ] || [ ! -f site/places.json ] || [ "$HOUR" = "02" ]; then
-            ARGS="$ARGS --places --transit"
+          if [ "$FULL" = "true" ] || [ ! -f site/places.json ] || [ ! -f site/guide.json ] || [ "$HOUR" = "02" ]; then
+            ARGS="$ARGS --places --transit --guide"
           fi
           if [ "$FULL" = "true" ] || [ ! -f site/events.json ] || [ $((10#$HOUR % 6)) -eq 4 ]; then
             ARGS="$ARGS --events"

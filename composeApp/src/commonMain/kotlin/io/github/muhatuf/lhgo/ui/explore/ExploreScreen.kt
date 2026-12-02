@@ -83,16 +83,21 @@ fun ExploreScreen(
             Text(t("Sortir", "Go out"), style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(10.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(t("Agenda", "What's on"), t("Balades", "Walks")).forEachIndexed { i, label ->
+                listOf(t("Agenda", "What's on"), t("Balades", "Walks"), t("Havrais", "Locals")).forEachIndexed { i, label ->
                     SegmentedButton(
                         selected = tab == i, onClick = { tab = i },
-                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        shape = SegmentedButtonDefaults.itemShape(i, 3),
                     ) { Text(label) }
                 }
             }
         }
         val bottom = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp)
-        if (tab == 0) Agenda(bottom, onEvent) else Walks(bottom, onTrail, onEscale)
+        when (tab) {
+            0 -> Agenda(bottom, onEvent)
+            1 -> Walks(bottom, onTrail, onEscale)
+            else -> io.github.muhatuf.lhgo.ui.stories.StoriesContent(
+                PaddingValues(bottom = contentPadding.calculateBottomPadding()), showTitle = false)
+        }
     }
 }
 

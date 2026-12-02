@@ -16,7 +16,7 @@ import os
 import sys
 
 from . import events as ev
-from . import places, pulse, transit
+from . import guide, places, pulse, transit
 from .common import iso, log, now, read_json, write_json
 
 
@@ -53,6 +53,14 @@ def run_transit(out: str) -> None:
         log.warning("ferries failed, keeping previous: %s", exc)
 
 
+def run_guide(out: str) -> None:
+    path = os.path.join(out, "guide.json")
+    data = guide.build(read_json(path))
+    if len(data["places"]) < 200:
+        raise SystemExit(f"guide: only {len(data['places'])} places — refusing to publish")
+    write_json(path, data)
+
+
 def run_pulse(out: str) -> None:
     path = os.path.join(out, "pulse.json")
     data = pulse.build(read_json(path), read_json(os.path.join(out, "events.json"), []),
@@ -63,7 +71,7 @@ def run_pulse(out: str) -> None:
 
 def write_manifest(out: str) -> None:
     files = {}
-    for name in ("pulse.json", "events.json", "places.json", "ferries.json", "transit/network.json"):
+    for name in ("pulse.json", "events.json", "places.json", "guide.json", "ferries.json", "transit/network.json"):
         p = os.path.join(out, name)
         if os.path.exists(p):
             files[name] = {"bytes": os.path.getsize(p),
@@ -76,7 +84,7 @@ def write_manifest(out: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="site")
-    for flag in ("pulse", "events", "places", "transit", "all"):
+    for flag in ("pulse", "events", "places", "transit", "guide", "all"):
         ap.add_argument(f"--{flag}", action="store_true")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
@@ -86,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         run_places(a.out)
     if a.all or a.transit:
         run_transit(a.out)
+    if a.all or a.guide:
+        run_guide(a.out)
     if a.all or a.events:
         run_events(a.out)
     if a.all or a.pulse:
