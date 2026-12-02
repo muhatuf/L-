@@ -8,6 +8,7 @@ never blanks a card in the app.
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
@@ -315,10 +316,14 @@ def lia_alerts(s) -> list[dict[str, Any]]:
         if periods and not any(st <= ts_now and (en == 0 or en >= ts_now) for st, en in periods):
             continue
         routes = sorted({ie.route_id for ie in a.informed_entity if ie.route_id})
+        title, text = _tr(a.header_text), _tr(a.description_text)
+        # The operator occasionally publishes test messages to the live feed.
+        if re.match(r"\s*test\b", text, re.I) or re.match(r"\s*test\b", title, re.I):
+            continue
         out.append({
             "id": e.id,
-            "title": _tr(a.header_text),
-            "text": _tr(a.description_text)[:600],
+            "title": title,
+            "text": text[:600],
             "routes": routes,
             "effect": gtfs_realtime_pb2.Alert.Effect.Name(a.effect) if a.effect else "UNKNOWN_EFFECT",
         })

@@ -1,0 +1,432 @@
+package io.github.muhatuf.lhgo.ui.now
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.DirectionsBoat
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import io.github.muhatuf.lhgo.data.Event
+import io.github.muhatuf.lhgo.data.Loaded
+import io.github.muhatuf.lhgo.data.Pulse
+import io.github.muhatuf.lhgo.data.Repo
+import io.github.muhatuf.lhgo.i18n.LocalFrench
+import io.github.muhatuf.lhgo.i18n.aqiLabel
+import io.github.muhatuf.lhgo.i18n.beachReasonLabel
+import io.github.muhatuf.lhgo.i18n.beachVerdict
+import io.github.muhatuf.lhgo.i18n.pollenLabel
+import io.github.muhatuf.lhgo.i18n.shortDate
+import io.github.muhatuf.lhgo.i18n.t
+import io.github.muhatuf.lhgo.i18n.weatherEmoji
+import io.github.muhatuf.lhgo.i18n.weatherLabel
+import io.github.muhatuf.lhgo.platform.rememberShare
+import io.github.muhatuf.lhgo.ui.components.ErrorState
+import io.github.muhatuf.lhgo.ui.components.Eyebrow
+import io.github.muhatuf.lhgo.ui.components.LCard
+import io.github.muhatuf.lhgo.ui.components.Loading
+import io.github.muhatuf.lhgo.ui.components.MetricTile
+import io.github.muhatuf.lhgo.ui.components.Pill
+import io.github.muhatuf.lhgo.ui.components.ScoreRing
+import io.github.muhatuf.lhgo.ui.components.SectionTitle
+import io.github.muhatuf.lhgo.ui.theme.Escale
+import io.github.muhatuf.lhgo.ui.theme.Good
+import io.github.muhatuf.lhgo.ui.theme.Manche
+import io.github.muhatuf.lhgo.util.hhmm
+import io.github.muhatuf.lhgo.util.minutesUntil
+import io.github.muhatuf.lhgo.util.nowParis
+import io.github.muhatuf.lhgo.util.parseInstant
+import kotlinx.coroutines.delay
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NowScreen(contentPadding: PaddingValues, onEvent: (Event) -> Unit, onAgenda: () -> Unit) {
+    var data by remember { mutableStateOf<Loaded<Pulse>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }   // re-renders countdowns
+    val scope = rememberCoroutineScope()
+
+    suspend fun load(force: Boolean) {
+        runCatching { Repo.pulse(force) }
+            .onSuccess { data = it; failed = false }
+            .onFailure { if (data == null) failed = true }
+    }
+    LaunchedEffect(Unit) {
+        load(false)
+        while (true) {
+            delay(60_000); tick++
+            if (tick % 10 == 0) load(false)
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { scope.launch { refreshing = true; load(true); refreshing = false } },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        val pulse = data?.value
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp,
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { Header(pulse, data?.offline == true, tick) }
+            when {
+                pulse != null -> {
+                    pulse.weather?.let { item { WeatherHero(pulse) } }
+                    pulse.beach?.let { item { BeachCard(pulse) } }
+                    item { SeaAndSky(pulse, tick) }
+                    pulse.events?.let { ev ->
+                        if (ev.today.isNotEmpty()) item { TodayEvents(pulse, onEvent, onAgenda) }
+                    }
+                    if (pulse.liaAlerts.isNotEmpty()) item { AlertsCard(pulse) }
+                    item { AirAndFerry(pulse) }
+                    item { Footer(pulse) }
+                }
+                failed -> item { ErrorState({ scope.launch { load(true) } }) }
+                else -> item { Loading() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(pulse: Pulse?, offline: Boolean, tick: Int) {
+    val fr = LocalFrench.current
+    val now = remember(tick) { nowParis() }
+    val greet = when (now.hour) {
+        in 5..11 -> t("Bonjour", "Good morning")
+        in 12..17 -> t("Bon après-midi", "Good afternoon")
+        in 18..23 -> t("Bonsoir", "Good evening")
+        else -> t("Bonne nuit", "Good night")
+    }
+    Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+        Text(shortDate(now.date, fr).replaceFirstChar { it.uppercase() },
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$greet, Le Havre", style = MaterialTheme.typography.headlineLarge)
+        val updated = parseInstant(pulse?.generatedAt)?.hhmm()
+        if (updated != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(MaterialTheme.shapes.extraLarge).background(if (offline) Escale else Good))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (offline) t("Hors ligne — données de $updated", "Offline — data from $updated")
+                    else t("En direct · mis à jour à $updated", "Live · updated at $updated"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherHero(p: Pulse) {
+    val fr = LocalFrench.current
+    val w = p.weather!!
+    val n = w.now
+    Box(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(listOf(Manche, Color(0xFF1B6A93))))
+            .padding(18.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(weatherEmoji(n.code, n.day), fontSize = 52.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${n.temp.roundToInt()}°", color = Color.White,
+                        style = MaterialTheme.typography.displayMedium)
+                    Text(weatherLabel(n.code, fr), color = Color.White.copy(alpha = .9f),
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    w.days.firstOrNull()?.let {
+                        Text("↑ ${it.max.roundToInt()}°  ↓ ${it.min.roundToInt()}°", color = Color.White,
+                            style = MaterialTheme.typography.titleSmall)
+                    }
+                    Text(t("Ressenti ${n.feels.roundToInt()}°", "Feels ${n.feels.roundToInt()}°"),
+                        color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
+                    Text(t("Vent ${n.wind.roundToInt()} km/h", "Wind ${n.wind.roundToInt()} km/h"),
+                        color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
+                    if (n.gusts >= 40) Text(t("Rafales ${n.gusts.roundToInt()}", "Gusts ${n.gusts.roundToInt()}"),
+                        color = Color(0xFFFFC9B5), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(w.hours.take(12)) { h ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(h.time.substring(11, 13) + "h", color = Color.White.copy(alpha = .75f),
+                            style = MaterialTheme.typography.labelMedium)
+                        Text(weatherEmoji(h.code, h.day), fontSize = 20.sp)
+                        Text("${h.temp.roundToInt()}°", color = Color.White, fontWeight = FontWeight.Bold)
+                        val rain = h.rain?.roundToInt() ?: 0
+                        Text(if (rain >= 20) "$rain%" else " ", color = Color(0xFFBDE3FF),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BeachCard(p: Pulse) {
+    val fr = LocalFrench.current
+    val b = p.beach!!
+    val share = rememberShare()
+    val verdict = beachVerdict(b.score, b.reason, fr)
+    LCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow(t("Indice Plage", "Beach index"))
+            Spacer(Modifier.weight(1f))
+            FilledTonalIconButton(onClick = {
+                share(
+                    if (fr) "Indice Plage au Havre : ${b.score}/10 — $verdict\nvia LH GO"
+                    else "Le Havre beach index: ${b.score}/10 — $verdict\nvia LH GO"
+                )
+            }, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Share, t("Partager", "Share"), Modifier.size(18.dp)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScoreRing(b.score)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(verdict, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    t("Principal facteur : ", "Main factor: ") + beachReasonLabel(b.reason, fr),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricTile(t("Ressenti", "Feels"), "${b.feels?.roundToInt() ?: "—"}°", Modifier.weight(1f))
+            MetricTile(t("Vent", "Wind"), "${b.wind?.roundToInt() ?: "—"} km/h", Modifier.weight(1f))
+            MetricTile(t("Pluie", "Rain"), "${b.rain?.roundToInt() ?: "—"}%", Modifier.weight(1f))
+            MetricTile(t("Eau", "Water"), b.water?.let { "${it.roundToInt()}°" } ?: "—", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SeaAndSky(p: Pulse, tick: Int) {
+    val fr = LocalFrench.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Tides
+        LCard(Modifier.weight(1f)) {
+            val tide = p.sea?.tide
+            Eyebrow(t("Marée", "Tide"), Icons.Rounded.Waves)
+            Spacer(Modifier.height(8.dp))
+            if (tide == null || tide.next.isEmpty()) {
+                Text("—")
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (tide.rising) Icons.AutoMirrored.Rounded.TrendingUp else Icons.AutoMirrored.Rounded.TrendingDown,
+                        null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (tide.rising) t("Montante", "Rising") else t("Descendante", "Falling"),
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(6.dp))
+                tide.next.take(2).forEach { e ->
+                    val at = parseInstant(e.time)
+                    Text(
+                        (if (e.type == "high") t("Pleine mer ", "High tide ") else t("Basse mer ", "Low tide ")) +
+                            (at?.hhmm() ?: ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    t("Eau ${p.sea.waterTemp?.roundToInt() ?: "—"}° · vagues ${p.sea.waves ?: "—"} m",
+                      "Water ${p.sea.waterTemp?.roundToInt() ?: "—"}° · waves ${p.sea.waves ?: "—"} m"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(t("Horaires indicatifs", "Approximate times"), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // Sunset over the sea: the beach faces west.
+        LCard(Modifier.weight(1f), color = MaterialTheme.colorScheme.secondaryContainer) {
+            Eyebrow(t("Coucher de soleil", "Sunset"), Icons.Rounded.WbTwilight, MaterialTheme.colorScheme.onSecondaryContainer)
+            Spacer(Modifier.height(8.dp))
+            val days = p.weather?.days.orEmpty()
+            val next = remember(tick, days) {
+                days.mapNotNull { parseInstant(it.sunset) }.firstOrNull { minutesUntil(it) > -10 }
+            }
+            if (next == null) Text("—") else {
+                Text(next.hhmm(), style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer)
+                val mins = minutesUntil(next)
+                Text(
+                    when {
+                        mins <= 0 -> t("C'est maintenant !", "It's happening now!")
+                        mins < 60 -> t("dans $mins min", "in $mins min")
+                        else -> t("dans ${mins / 60} h ${(mins % 60).toString().padStart(2, '0')}", "in ${mins / 60}h ${(mins % 60).toString().padStart(2, '0')}")
+                    },
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    t("Heure dorée dès ${(next - kotlin.time.Duration.parse("1h")).hhmm()}, face à la mer.",
+                      "Golden hour from ${(next - kotlin.time.Duration.parse("1h")).hhmm()}, facing the sea."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayEvents(p: Pulse, onEvent: (Event) -> Unit, onAgenda: () -> Unit) {
+    val ev = p.events!!
+    Column {
+        SectionTitle(t("Aujourd'hui au Havre", "Today in Le Havre")) {
+            TextButton(onClick = onAgenda) {
+                Text(t("Agenda (${ev.weekendCount} ce week-end)", "Agenda (${ev.weekendCount} this weekend)"))
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(ev.today, key = { it.id }) { e -> EventChipCard(e) { onEvent(e) } }
+        }
+    }
+}
+
+@Composable
+fun EventChipCard(e: Event, onClick: () -> Unit) {
+    LCard(Modifier.width(220.dp), onClick = onClick) {
+        Box(Modifier.fillMaxWidth().height(110.dp).clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainer)) {
+            if (!e.imageUrl.isNullOrBlank()) {
+                AsyncImage(model = e.imageUrl, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            } else {
+                Icon(Icons.Rounded.Event, null, Modifier.align(Alignment.Center).size(36.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (e.isFree) Pill(t("Gratuit", "Free"), Good, Color.White)
+                if (!e.timeStart.isNullOrBlank()) Pill(e.timeStart.replace(":", "h"), Color.Black.copy(alpha = .65f), Color.White)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(e.venue ?: e.city ?: "", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun AlertsCard(p: Pulse) {
+    LCard(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Eyebrow(t("Infos réseau LiA", "LiA network info"), Icons.Rounded.Warning, Escale)
+        p.liaAlerts.take(4).forEach { a ->
+            Spacer(Modifier.height(8.dp))
+            Text(a.title, style = MaterialTheme.typography.titleSmall)
+            if (a.text.isNotBlank() && a.text != a.title) {
+                Text(a.text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AirAndFerry(p: Pulse) {
+    val fr = LocalFrench.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LCard(Modifier.weight(1f)) {
+            Eyebrow(t("Air", "Air"), Icons.Rounded.Air)
+            Spacer(Modifier.height(8.dp))
+            Text(aqiLabel(p.air?.aqi, fr), style = MaterialTheme.typography.titleLarge)
+            Text("${t("Indice européen", "European AQI")} ${p.air?.aqi?.roundToInt() ?: "—"}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            p.air?.pollenTop?.let {
+                Text(t("Pollen : ", "Pollen: ") + pollenLabel(it, fr), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        LCard(Modifier.weight(1f)) {
+            Eyebrow(t("Ferry", "Ferry"), Icons.Rounded.DirectionsBoat)
+            Spacer(Modifier.height(8.dp))
+            val out = p.ferries.firstOrNull { it.outbound }
+            if (out == null) Text(t("Pas de départ prévu", "No sailing scheduled"), style = MaterialTheme.typography.bodyMedium)
+            else {
+                val at = parseInstant(out.depart)
+                Text(at?.hhmm() ?: "—", style = MaterialTheme.typography.titleLarge)
+                Text(t("→ ${out.to}", "→ ${out.to}"), style = MaterialTheme.typography.bodyMedium)
+                at?.let {
+                    Text(
+                        if (it.toLocalDateTime(io.github.muhatuf.lhgo.util.PARIS).date == nowParis().date) t("Ce soir · Brittany Ferries", "Tonight · Brittany Ferries")
+                        else "Brittany Ferries",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Footer(p: Pulse) {
+    Text(
+        t("Sources : Open-Meteo, LiA, Voi, Brittany Ferries, prix-carburants.gouv.fr, Office de Tourisme Le Havre Étretat. Marées calculées, indicatives.",
+          "Sources: Open-Meteo, LiA, Voi, Brittany Ferries, prix-carburants.gouv.fr, Le Havre Étretat Tourist Office. Tide times are computed estimates.") +
+            if (p.stale.isNotEmpty()) t(" Données en retard : ${p.stale.joinToString()}.", " Delayed: ${p.stale.joinToString()}.") else "",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}

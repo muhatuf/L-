@@ -1,0 +1,136 @@
+package io.github.muhatuf.lhgo
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
+import io.github.muhatuf.lhgo.data.Event
+import io.github.muhatuf.lhgo.data.Trail
+import io.github.muhatuf.lhgo.i18n.LangPrefs
+import io.github.muhatuf.lhgo.i18n.LocalFrench
+import io.github.muhatuf.lhgo.i18n.t
+import io.github.muhatuf.lhgo.platform.PlatformBackHandler
+import io.github.muhatuf.lhgo.ui.essentials.EssentialsScreen
+import io.github.muhatuf.lhgo.ui.explore.EscaleScreen
+import io.github.muhatuf.lhgo.ui.explore.EventDetail
+import io.github.muhatuf.lhgo.ui.explore.ExploreScreen
+import io.github.muhatuf.lhgo.ui.explore.TrailDetail
+import io.github.muhatuf.lhgo.ui.move.MoveScreen
+import io.github.muhatuf.lhgo.ui.now.NowScreen
+import io.github.muhatuf.lhgo.ui.stories.StoriesScreen
+import io.github.muhatuf.lhgo.ui.theme.LhgoTheme
+
+private enum class Tab { NOW, MOVE, EXPLORE, LOCALS, ESSENTIALS }
+
+private sealed interface Detail {
+    data class EventPage(val event: Event) : Detail
+    data class TrailPage(val trail: Trail) : Detail
+    data object Escale : Detail
+}
+
+@Composable
+fun App() {
+    var french by remember { mutableStateOf(LangPrefs.load()) }
+    setSingletonImageLoaderFactory { ctx ->
+        ImageLoader.Builder(ctx)
+            .components { add(KtorNetworkFetcherFactory()) }
+            .crossfade(true)
+            .build()
+    }
+
+    CompositionLocalProvider(LocalFrench provides french) {
+        LhgoTheme {
+            var tab by remember { mutableStateOf(Tab.NOW) }
+            var exploreTab by remember { mutableIntStateOf(0) }
+            val stack = remember { mutableStateListOf<Detail>() }
+            fun push(d: Detail) { stack.add(d) }
+            fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+
+            PlatformBackHandler(enabled = stack.isNotEmpty()) { pop() }
+            PlatformBackHandler(enabled = stack.isEmpty() && tab != Tab.NOW) { tab = Tab.NOW }
+
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                bottomBar = {
+                    if (stack.isEmpty()) {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                            item(tab == Tab.NOW, Icons.Rounded.WbSunny, t("Maintenant", "Now")) { tab = Tab.NOW }
+                            item(tab == Tab.MOVE, Icons.Rounded.DirectionsBus, t("Bouger", "Move")) { tab = Tab.MOVE }
+                            item(tab == Tab.EXPLORE, Icons.Rounded.Explore, t("Sortir", "Go out")) { tab = Tab.EXPLORE }
+                            item(tab == Tab.LOCALS, Icons.Rounded.Groups, t("Havrais", "Locals")) { tab = Tab.LOCALS }
+                            item(tab == Tab.ESSENTIALS, Icons.Rounded.HealthAndSafety, t("Pratique", "Essentials")) { tab = Tab.ESSENTIALS }
+                        }
+                    }
+                },
+            ) { padding: PaddingValues ->
+              androidx.compose.foundation.layout.Box {
+                when (val top = stack.lastOrNull()) {
+                    is Detail.EventPage -> EventDetail(top.event, padding, ::pop)
+                    is Detail.TrailPage -> TrailDetail(top.trail, padding, ::pop)
+                    Detail.Escale -> EscaleScreen(padding, ::pop,
+                        onTrail = { push(Detail.TrailPage(it)) }, onEvent = { push(Detail.EventPage(it)) })
+                    null -> when (tab) {
+                        Tab.NOW -> NowScreen(padding,
+                            onEvent = { push(Detail.EventPage(it)) },
+                            onAgenda = { exploreTab = 0; tab = Tab.EXPLORE })
+                        Tab.MOVE -> MoveScreen(padding)
+                        Tab.EXPLORE -> ExploreScreen(padding, exploreTab,
+                            onEvent = { push(Detail.EventPage(it)) },
+                            onTrail = { push(Detail.TrailPage(it)) },
+                            onEscale = { push(Detail.Escale) })
+                        Tab.LOCALS -> StoriesScreen(padding)
+                        Tab.ESSENTIALS -> EssentialsScreen(padding, french) { fr ->
+                            french = fr; LangPrefs.save(fr)
+                        }
+                    }
+                }
+                if (stack.lastOrNull() !is Detail.EventPage) {
+                    androidx.compose.foundation.layout.Spacer(
+                        androidx.compose.ui.Modifier
+                            .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f))
+                    )
+                }
+              }
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.item(
+    selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
+) {
+    NavigationBarItem(
+        selected = selected, onClick = onClick,
+        icon = { Icon(icon, null) },
+        label = { Text(label, maxLines = 1) },
+    )
+}

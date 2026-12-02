@@ -25,3 +25,14 @@ app/google-services.json
 # Pipeline output (published to the data branch, never to master)
 site/
 __pycache__/
+
+# Firebase client configs, wherever they sit (the repo is public).
+**/google-services.json
+**/GoogleService-Info.plist
+local.properties
+iosApp/*.xcodeproj/
+
+# Build output in any module
+build/
+.gradle/
+.kotlin/

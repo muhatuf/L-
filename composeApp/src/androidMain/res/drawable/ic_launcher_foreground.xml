@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sunset over the Channel: Le Havre's beach faces west. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF6B35"
+        android:pathData="M36,55 A18,18 0 0,1 72,55 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M30,61 Q36,57 42,61 T54,61 T66,61 T78,61" />
+    <path android:strokeColor="#9FC9E8" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M36,70 Q42,66 48,70 T60,70 T72,70" />
+</vector>

@@ -1,0 +1,160 @@
+package io.github.muhatuf.lhgo.platform
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.UserAgent
+import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
+
+object AndroidApp {
+    lateinit var context: Context
+}
+
+actual fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
+    install(HttpTimeout) { requestTimeoutMillis = 25_000; connectTimeoutMillis = 10_000 }
+    install(UserAgent) { agent = "LHGO/2.0 (Android)" }
+}
+
+actual object LocalStore {
+    private fun file(name: String) = File(AndroidApp.context.filesDir, name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+    actual fun read(name: String): String? = runCatching { file(name).takeIf { it.exists() }?.readText() }.getOrNull()
+    actual fun write(name: String, text: String) {
+        runCatching {
+            val f = file(name)
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(text)
+            tmp.renameTo(f)
+        }
+    }
+}
+
+actual fun directionsUrl(lat: Double, lon: Double): String =
+    "https://www.google.com/maps/dir/?api=1&destination=$lat,$lon&travelmode=walking"
+
+actual fun mapsSearchUrl(query: String): String =
+    "https://www.google.com/maps/search/?api=1&query=${query.encodeURLParameter()}"
+
+actual fun deviceLanguageIsFrench(): Boolean = Locale.getDefault().language == "fr"
+
+private fun hasPermission(ctx: Context) =
+    ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+@SuppressLint("MissingPermission")
+private fun fetchLocation(ctx: Context) {
+    val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = lm.getProviders(true)
+    providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        .maxByOrNull { it.time }
+        ?.let { SharedLocation.position = LatLon(it.latitude, it.longitude) }
+
+    val onFix: (Location?) -> Unit = { loc -> loc?.let { SharedLocation.position = LatLon(it.latitude, it.longitude) } }
+    // Ask every available source; some devices (and emulators) only have one.
+    for (provider in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in providers })
+    if (Build.VERSION.SDK_INT >= 30) {
+        runCatching { lm.getCurrentLocation(provider, null, ctx.mainExecutor) { onFix(it) } }
+    } else {
+        // All four callbacks are implemented: before API 30 the extra ones are abstract.
+        @Suppress("DEPRECATION")
+        runCatching {
+            lm.requestSingleUpdate(provider, object : LocationListener {
+                override fun onLocationChanged(location: Location) = onFix(location)
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }, Looper.getMainLooper())
+        }
+    }
+}
+
+@Composable
+actual fun rememberLocationState(): LocationState {
+    val ctx = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        SharedLocation.granted = res.values.any { it }
+        if (SharedLocation.granted) fetchLocation(ctx)
+    }
+    LaunchedEffect(Unit) {
+        SharedLocation.granted = hasPermission(ctx)
+        if (SharedLocation.granted && SharedLocation.position == null) fetchLocation(ctx)
+    }
+    return LocationState(SharedLocation.position, SharedLocation.granted) {
+        launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
+}
+
+@Composable
+actual fun rememberShare(): (String) -> Unit {
+    val ctx = LocalContext.current
+    return remember(ctx) {
+        { text: String ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            ctx.startActivity(Intent.createChooser(send, null))
+        }
+    }
+}
+
+@Composable
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
+
+@Composable
+actual fun rememberImagePicker(onResult: (ByteArray?) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) { onResult(null); return@rememberLauncherForActivityResult }
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    val cr = ctx.contentResolver
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    // Downscale to ~1600 px: plenty for a phone, and kind to people's data plans.
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+                    val bmp = cr.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                    } ?: return@runCatching null
+                    ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+                }.getOrNull()
+            }
+            onResult(bytes)
+        }
+    }
+    return remember(launcher) {
+        { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    }
+}

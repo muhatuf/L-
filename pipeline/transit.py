@@ -88,10 +88,22 @@ def lia(out_dir: str) -> dict[str, Any]:
     stop_routes: dict[str, set[str]] = defaultdict(set)
     headsigns: dict[tuple[str, str], Counter] = defaultdict(Counter)
 
+    # First pass: each trip's last stop. A bus *arriving* at its terminus is not a
+    # departure anyone can board, so those rows are left out of the boards.
+    last_seq: dict[str, int] = {}
+    with z.open("stop_times.txt") as fh:
+        for row in csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig")):
+            seq = int(row["stop_sequence"])
+            if seq > last_seq.get(row["trip_id"], -1):
+                last_seq[row["trip_id"]] = seq
+
     with z.open("stop_times.txt") as fh:
         for row in csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig")):
             info = trip_info.get(row["trip_id"])
             if not info:
+                continue
+            if int(row["stop_sequence"]) == last_seq.get(row["trip_id"]):
+                stop_routes[row["stop_id"]].add(info[0])
                 continue
             route_id, headsign, service = info
             stop_routes[row["stop_id"]].add(route_id)
@@ -100,8 +112,10 @@ def lia(out_dir: str) -> dict[str, Any]:
                 continue
             for d in days:
                 if service in active[d]:
+                    # stop_sequence lets the app propagate a GTFS-RT delay from
+                    # the last updated upstream stop down to this one.
                     per_stop[row["stop_id"]][d.isoformat()].append(
-                        [_secs(dep), route_id, headsign, row["trip_id"]])
+                        [_secs(dep), route_id, headsign, row["trip_id"], int(row["stop_sequence"])])
 
     stop_dir = os.path.join(out_dir, "transit", "stops")
     os.makedirs(stop_dir, exist_ok=True)
