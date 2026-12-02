@@ -37,6 +37,7 @@ jobs:
           set -o pipefail
           xcodebuild -project iosApp/LHGO.xcodeproj -scheme LHGO -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
@@ -48,9 +49,9 @@ jobs:
       - name: Publish compile errors
         if: failure()
         run: |
-          grep -E "^e: |error:|ERROR:|fatal error|Undefined symbol|FAILURE:|What went wrong" build.log \
+          grep -E -A8 "^e: |error:|ERROR:|fatal error|Undefined symbol|What went wrong" build.log \
             | sed -E 's#(/Users/runner/work/[^/]+/[^/]+/|file:///Users/runner/work/[^/]+/[^/]+/)##g' \
-            | awk '!seen[$0]++' | head -60 > errors.txt || true
+            | grep -v '^--$' | awk '!seen[$0]++' | head -80 > errors.txt || true
           [ -s errors.txt ] || tail -40 build.log > errors.txt
           split -l 12 errors.txt chunk_
           for f in chunk_*; do
