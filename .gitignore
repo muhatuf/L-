@@ -23,7 +23,7 @@ app/google-services.json
 .kotlin/
 
 # Pipeline output (published to the data branch, never to master)
-site/
+/site/
 __pycache__/
 
 # Firebase client configs, wherever they sit (the repo is public).
@@ -36,3 +36,8 @@ iosApp/*.xcodeproj/
 build/
 .gradle/
 .kotlin/
+
+# Play Store upload key — never commit
+keystore.properties
+*.jks
+*.keystore

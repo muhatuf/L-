@@ -37,14 +37,21 @@ everything from it.
    ```
    keytool -genkeypair -v -keystore lhgo-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
    ```
-3. Build a signed release bundle (`.aab`) in Android Studio
-   (Build → Generate Signed App Bundle) with that key, or ask Claude to add
-   signing to the Gradle build and CI.
+3. Build the signed bundle (`.aab`) — either way works:
+   - **On your PC**: copy `keystore.properties.example` to
+     `keystore.properties`, fill in the passwords, run
+     `./gradlew :composeApp:bundleRelease`. The file and the `.jks` are
+     gitignored. Output: `composeApp/build/outputs/bundle/release/`.
+   - **On GitHub**: add secrets `LHGO_UPLOAD_KEYSTORE_BASE64` (the `.jks`,
+     base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("lhgo-upload.jks"))`
+     in PowerShell), `LHGO_UPLOAD_STORE_PASSWORD`, `LHGO_UPLOAD_KEY_ALIAS`
+     (`upload`), `LHGO_UPLOAD_KEY_PASSWORD`. Then Actions → **Android** →
+     Run workflow; download `lhgo-play-bundle` from the run.
 4. In Play Console: create the app **LH GO**, package
    `io.github.muhatuf.lhgo`, upload the `.aab` to Internal testing first.
-5. Store listing assets: icon `docs/store/play-icon-512.png`; screenshots
-   from the app; privacy policy URL (required — the app uses location and
-   lets people post photos).
+5. Store listing: texts in `docs/store/listing.md`; icon
+   `docs/store/play-icon-512.png`; screenshots from the app; privacy policy
+   URL `https://muhatuf.github.io/L-/privacy.html` (see section 4).
 6. Data safety form: location (approximate & precise, not stored, used for
    "near you"); photos (only if the user attaches one to a story);
    no account, no ads, no tracking.
@@ -64,9 +71,15 @@ everything from it.
 6. Review notes for Apple: stories are moderated before publication, every
    story has Report and Hide-author actions (guideline 1.2).
 
-## 4. Before the first public release
+## 4. Website and privacy policy
 
-- [ ] Privacy policy page (location, photos, anonymous Firebase sign-in).
+Repo **Settings → Pages → Source: GitHub Actions**, once. The **Website**
+workflow then publishes `docs/site/` to https://muhatuf.github.io/L-/ with the
+privacy policy at `/privacy.html` — use that URL in both stores.
+
+## 5. Before the first public release
+
+- [ ] Privacy policy live at the URL above.
 - [ ] Contact e-mail in both store listings (required for user content).
 - [ ] Test posting a story end to end once Firebase rules are in place.
 - [ ] Bump `versionCode`/`versionName` (Android) and `MARKETING_VERSION`

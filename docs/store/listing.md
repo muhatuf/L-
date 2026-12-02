@@ -1,0 +1,78 @@
+# Store listing — LH GO
+
+Ready to paste into Google Play Console and App Store Connect.
+
+## Name
+**LH GO — Le Havre en direct**  (Play: 30 chars max · App Store: 30 chars max)
+
+## Short description / Subtitle
+- FR: Bus, météo, marées, sorties : Le Havre en direct.  (≤ 80 Play / ≤ 30 App Store → « Le Havre, en direct »)
+- EN: Buses, weather, tides, events: Le Havre, live.
+
+## Full description — FR
+
+Le Havre, en un coup d'œil.
+
+LH GO rassemble tout ce qu'il faut savoir sur la ville, avec de vraies données mises à jour toutes les heures — et les bus et trams en temps réel.
+
+MAINTENANT
+• La météo heure par heure, la température de la mer et les vagues
+• Les marées du jour et le coucher de soleil sur la plage
+• L'Indice Plage : une note sur 10 pour savoir s'il faut y aller — à partager
+• Ce qui se passe aujourd'hui, la qualité de l'air, le prochain ferry
+
+BOUGER
+• Les prochains passages LiA autour de vous, corrigés en temps réel
+• Les vélos et trottinettes Voi à proximité
+• Le carburant le moins cher, les parkings, les bornes de recharge
+• Les traversées Le Havre ⇄ Portsmouth
+
+SORTIR
+• L'agenda complet : concerts, expos, spectacles, festivals, brocantes
+• Les circuits officiels du patrimoine, dont le centre Perret classé à l'UNESCO
+• Le Mode Escale pour les croisiéristes : un programme selon l'heure du retour à bord
+
+HAVRAIS
+• Les histoires et photos des habitants, relues avant publication
+
+PRATIQUE
+• Les numéros d'urgence en un geste
+• Le défibrillateur, les toilettes, le parc ou l'aire de jeux le plus proche
+
+Sans compte, sans publicité, sans pistage. En français et en anglais.
+
+LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA. Données ouvertes : LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme Le Havre Étretat.
+
+## Full description — EN
+
+Le Havre at a glance.
+
+LH GO brings together everything worth knowing about the city, from real data refreshed every hour — and buses and trams in real time.
+
+NOW — hourly weather, sea temperature and waves, today's tides, sunset over the beach, the shareable Beach Index, what's on today, air quality, the next ferry.
+
+MOVE — live LiA departures around you, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
+
+GO OUT — the full agenda, the official heritage trails including Perret's UNESCO-listed centre, and Port of Call mode for cruise passengers.
+
+LOCALS — stories and photos from people who live here, reviewed before publication.
+
+ESSENTIALS — emergency numbers in one tap, the nearest defibrillator, toilets, park or playground.
+
+No account, no ads, no tracking. French and English.
+
+LH GO is independent and not affiliated with the City of Le Havre or LiA.
+
+## Keywords (App Store, 100 chars)
+le havre,bus,tram,lia,marée,météo,plage,agenda,sortir,normandie,croisière,ferry,étretat
+
+## Category
+Travel (primary) · Navigation / Maps & Navigation (secondary)
+
+## URLs
+- Privacy policy: https://muhatuf.github.io/L-/privacy.html  (after enabling Pages)
+- Support: https://github.com/muhatuf/L-/issues
+
+## Content rating notes
+User-generated content: yes, moderated before publication, with report and
+hide-author actions. No violence, no gambling, no purchases, no ads.

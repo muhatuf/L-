@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -107,6 +108,17 @@ kotlin {
     }
 }
 
+// Release signing for Google Play. The upload key never enters git: locally it
+// comes from keystore.properties (gitignored), on CI from LHGO_UPLOAD_* secrets.
+// Without either, release builds are simply left unsigned.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(prop: String, env: String): String? =
+    keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+val uploadStoreFile = signingValue("storeFile", "LHGO_UPLOAD_STORE_FILE")
+
 android {
     namespace = "io.github.muhatuf.lhgo"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -118,6 +130,16 @@ android {
         versionCode = 2
         versionName = "2.0.0"
     }
+    signingConfigs {
+        if (uploadStoreFile != null) {
+            create("upload") {
+                storeFile = rootProject.file(uploadStoreFile)
+                storePassword = signingValue("storePassword", "LHGO_UPLOAD_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "LHGO_UPLOAD_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "LHGO_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         debug {
             // Lets a test build read a pipeline copy served from the dev machine.
@@ -126,6 +148,7 @@ android {
         release {
             isMinifyEnabled = false
             manifestPlaceholders["cleartext"] = "false"
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
         }
     }
     compileOptions {
