@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -236,4 +238,26 @@ fun CappedFontScale(max: Float = 1.15f, content: @Composable () -> Unit) {
             androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, max)),
         content = content,
     )
+}
+
+/** ☆ / ★ toggle for any favourite. Updates every screen showing it at once. */
+@Composable
+fun FavoriteStar(
+    fav: io.github.muhatuf.lhgo.data.Favorite,
+    tint: Color = MaterialTheme.colorScheme.secondary,
+    container: Color? = null,
+) {
+    val saved = io.github.muhatuf.lhgo.data.Favorites.contains(fav.type, fav.id)
+    val icon = if (saved) androidx.compose.material.icons.Icons.Rounded.Star else androidx.compose.material.icons.Icons.Rounded.StarBorder
+    val label = if (saved) t("Retirer des favoris", "Remove from favourites") else t("Ajouter aux favoris", "Add to favourites")
+    if (container != null) {
+        androidx.compose.material3.FilledIconButton(
+            onClick = { io.github.muhatuf.lhgo.data.Favorites.toggle(fav) },
+            colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = container),
+        ) { Icon(icon, label, tint = tint) }
+    } else {
+        androidx.compose.material3.IconButton(onClick = { io.github.muhatuf.lhgo.data.Favorites.toggle(fav) }) {
+            Icon(icon, label, tint = tint)
+        }
+    }
 }

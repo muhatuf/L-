@@ -277,6 +277,12 @@ private fun StationCard(board: StationBoard, here: LatLon) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            io.github.muhatuf.lhgo.ui.components.FavoriteStar(
+                io.github.muhatuf.lhgo.data.Favorite(
+                    type = "stop", id = board.station.name.lowercase(), title = board.station.name,
+                    lat = board.station.lat, lon = board.station.lon, stopIds = board.station.stops.map { it.id },
+                )
+            )
             androidx.compose.material3.TextButton(onClick = { uri.openUri(directionsUrl(board.station.lat, board.station.lon)) }) {
                 Text(t("Y aller", "Go"))
             }
@@ -300,7 +306,7 @@ private fun StationCard(board: StationBoard, here: LatLon) {
 }
 
 @Composable
-private fun DepartureRow(d: Departure) {
+fun DepartureRow(d: Departure) {
     val mins = ((d.epoch - now().epochSeconds) / 60.0).roundToInt()
     Row(
         Modifier.fillMaxWidth().padding(vertical = 5.dp).alpha(if (d.canceled) 0.5f else 1f),

@@ -115,6 +115,15 @@ fun EventDetail(e: Event, bottomPadding: PaddingValues, onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Retour", "Back"), tint = Color.White)
                 }
                 Spacer(Modifier.weight(1f))
+                io.github.muhatuf.lhgo.ui.components.FavoriteStar(
+                    io.github.muhatuf.lhgo.data.Favorite(
+                        type = "event", id = e.id, title = e.title,
+                        sub = listOfNotNull(e.venue, e.city?.let { io.github.muhatuf.lhgo.util.cityName(it) }).joinToString(" · "),
+                        until = e.dateEnd ?: e.dateStart,
+                    ),
+                    tint = Color.White, container = Color.Black.copy(alpha = .5f),
+                )
+                Spacer(Modifier.width(8.dp))
                 FilledIconButton(onClick = {
                     share(e.title + "\n" + (e.dateLabel ?: e.dateStart ?: "") + "\n" + (e.venue ?: e.city ?: "") + "\n" + e.url)
                 }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = .5f))) {

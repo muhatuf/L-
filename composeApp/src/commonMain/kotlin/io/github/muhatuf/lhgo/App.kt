@@ -103,7 +103,8 @@ fun App() {
                     null -> when (tab) {
                         Tab.NOW -> NowScreen(padding,
                             onEvent = { push(Detail.EventPage(it)) },
-                            onAgenda = { exploreTab = 0; tab = Tab.EXPLORE })
+                            onAgenda = { exploreTab = 0; tab = Tab.EXPLORE },
+                            onPlace = { push(Detail.PlacePage(it)) })
                         Tab.MOVE -> MoveScreen(padding)
                         Tab.EXPLORE -> ExploreScreen(padding, exploreTab,
                             onEvent = { push(Detail.EventPage(it)) },

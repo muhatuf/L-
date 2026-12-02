@@ -99,6 +99,14 @@ fun PlaceDetail(p: GuidePlace, bottomPadding: PaddingValues, onBack: () -> Unit)
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Retour", "Back"), tint = Color.White)
                 }
                 Spacer(Modifier.weight(1f))
+                io.github.muhatuf.lhgo.ui.components.FavoriteStar(
+                    io.github.muhatuf.lhgo.data.Favorite(
+                        type = "place", id = p.id, title = p.name,
+                        sub = kindLabel(p.kind, fr), lat = p.lat, lon = p.lon,
+                    ),
+                    tint = Color.White, container = Color.Black.copy(alpha = .5f),
+                )
+                Spacer(Modifier.width(8.dp))
                 FilledIconButton(onClick = {
                     share(listOf(p.name, p.address, "https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}")
                         .filter { it.isNotBlank() }.joinToString("\n"))

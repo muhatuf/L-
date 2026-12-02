@@ -88,7 +88,12 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowScreen(contentPadding: PaddingValues, onEvent: (Event) -> Unit, onAgenda: () -> Unit) {
+fun NowScreen(
+    contentPadding: PaddingValues,
+    onEvent: (Event) -> Unit,
+    onAgenda: () -> Unit,
+    onPlace: (io.github.muhatuf.lhgo.data.GuidePlace) -> Unit,
+) {
     var data by remember { mutableStateOf<Loaded<Pulse>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -123,6 +128,7 @@ fun NowScreen(contentPadding: PaddingValues, onEvent: (Event) -> Unit, onAgenda:
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(pulse, data?.offline == true, tick) }
+            item { FavoritesSection(onEvent, onPlace) }
             when {
                 pulse != null -> {
                     pulse.weather?.let { item { WeatherHero(pulse) } }
