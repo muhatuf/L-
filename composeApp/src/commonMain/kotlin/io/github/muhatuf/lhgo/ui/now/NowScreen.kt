@@ -93,6 +93,8 @@ fun NowScreen(
     onEvent: (Event) -> Unit,
     onAgenda: () -> Unit,
     onPlace: (io.github.muhatuf.lhgo.data.GuidePlace) -> Unit,
+    onEvening: () -> Unit = {},
+    onRainy: () -> Unit = {},
 ) {
     var data by remember { mutableStateOf<Loaded<Pulse>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -129,6 +131,14 @@ fun NowScreen(
         ) {
             item { Header(pulse, data?.offline == true, tick) }
             item { FavoritesSection(onEvent, onPlace) }
+            // Context cards: the evening planner from 4 pm, indoor ideas when rain is likely.
+            val hour = nowParis().hour
+            if (hour >= 16 || hour < 2) item { EveningCard(onEvening) }
+            val rainy = pulse?.weather?.let { w ->
+                w.hours.take(4).maxOfOrNull { it.rain ?: 0.0 } ?: 0.0 >= 50.0 ||
+                    w.now.code in setOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
+            } == true
+            if (rainy) item { RainyCard(onRainy) }
             when {
                 pulse != null -> {
                     pulse.weather?.let { item { WeatherHero(pulse) } }

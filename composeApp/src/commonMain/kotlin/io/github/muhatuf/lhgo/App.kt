@@ -55,6 +55,8 @@ private sealed interface Detail {
     data class EventPage(val event: Event) : Detail
     data class TrailPage(val trail: Trail) : Detail
     data class PlacePage(val place: GuidePlace) : Detail
+    data object Evening : Detail
+    data object Rainy : Detail
     data object Escale : Detail
 }
 
@@ -98,13 +100,19 @@ fun App() {
                     is Detail.EventPage -> EventDetail(top.event, padding, ::pop)
                     is Detail.TrailPage -> TrailDetail(top.trail, padding, ::pop)
                     is Detail.PlacePage -> PlaceDetail(top.place, padding, ::pop)
+                    Detail.Evening -> io.github.muhatuf.lhgo.ui.now.EveningScreen(padding, ::pop,
+                        onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
+                    Detail.Rainy -> io.github.muhatuf.lhgo.ui.now.RainyScreen(padding, ::pop,
+                        onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
                     Detail.Escale -> EscaleScreen(padding, ::pop,
                         onTrail = { push(Detail.TrailPage(it)) }, onEvent = { push(Detail.EventPage(it)) })
                     null -> when (tab) {
                         Tab.NOW -> NowScreen(padding,
                             onEvent = { push(Detail.EventPage(it)) },
                             onAgenda = { exploreTab = 0; tab = Tab.EXPLORE },
-                            onPlace = { push(Detail.PlacePage(it)) })
+                            onPlace = { push(Detail.PlacePage(it)) },
+                            onEvening = { push(Detail.Evening) },
+                            onRainy = { push(Detail.Rainy) })
                         Tab.MOVE -> MoveScreen(padding)
                         Tab.EXPLORE -> ExploreScreen(padding, exploreTab,
                             onEvent = { push(Detail.EventPage(it)) },
