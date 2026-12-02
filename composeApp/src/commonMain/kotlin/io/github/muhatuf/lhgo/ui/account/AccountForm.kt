@@ -114,7 +114,7 @@ fun AccountForm(intro: String?, onDone: () -> Unit) {
             onClick = {
                 busy = true; error = null
                 scope.launch {
-                    Auth.resetPassword(email)
+                    Auth.resetPassword(email, fr)
                         .onSuccess {
                             info = t2(fr, "Si un compte existe pour cette adresse, un e-mail pour choisir un nouveau mot de passe vient de partir.",
                                 "If an account exists for this address, an email to choose a new password is on its way.")

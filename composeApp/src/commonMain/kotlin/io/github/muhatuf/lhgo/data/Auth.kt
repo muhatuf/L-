@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import io.github.muhatuf.lhgo.platform.LocalStore
 import io.github.muhatuf.lhgo.util.now
 import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -130,9 +131,11 @@ object Auth {
         return fresh.idToken
     }
 
-    private suspend fun identity(method: String, body: JsonObject): JsonObject {
+    private suspend fun identity(method: String, body: JsonObject, locale: String? = null): JsonObject {
         val r = Repo.http.post("${Fb.identity}/$method?key=${Fb.key}") {
             contentType(ContentType.Application.Json)
+            // Language of the emails Firebase sends (password reset).
+            if (locale != null) header("X-Firebase-Locale", locale)
             setBody(body.toString())
         }.ensureOk()
         return Repo.json.parseToJsonElement(r.bodyAsText()).jsonObject
@@ -212,11 +215,11 @@ object Auth {
         p
     }
 
-    /** Emails a link to choose a new password. */
-    suspend fun resetPassword(email: String): Result<Unit> = runCatching {
+    /** Emails a link to choose a new password, in the app's language. */
+    suspend fun resetPassword(email: String, french: Boolean): Result<Unit> = runCatching {
         identity("accounts:sendOobCode", buildJsonObject {
             put("requestType", "PASSWORD_RESET"); put("email", email.trim())
-        })
+        }, locale = if (french) "fr" else "en")
         Unit
     }
 
