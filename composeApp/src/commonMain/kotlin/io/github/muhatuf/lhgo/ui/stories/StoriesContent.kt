@@ -59,7 +59,7 @@ import io.github.muhatuf.lhgo.ui.components.LCard
 import io.github.muhatuf.lhgo.ui.components.Loading
 import io.github.muhatuf.lhgo.util.PARIS
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 
 @Composable

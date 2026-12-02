@@ -82,7 +82,7 @@ import io.github.muhatuf.lhgo.util.now
 import io.github.muhatuf.lhgo.util.parseDate
 import io.github.muhatuf.lhgo.util.today
 import io.github.muhatuf.lhgo.util.walkMinutes
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
