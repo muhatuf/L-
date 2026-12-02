@@ -9,6 +9,8 @@ datetime = "0.7.1"
 coil = "3.3.0"
 activity-compose = "1.10.1"
 icons = "1.7.3"
+glance = "1.1.1"
+work = "2.11.2"
 
 android-compileSdk = "36"
 android-minSdk = "26"
@@ -26,6 +28,8 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 compose-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
+androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

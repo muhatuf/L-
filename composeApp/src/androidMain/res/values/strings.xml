@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">LH GO — Le Havre en direct</string>
+    <string name="widget_description">Météo, Indice Plage et prochains passages à votre arrêt favori.</string>
+</resources>
