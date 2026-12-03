@@ -9,7 +9,7 @@ Everything here is a one-time setup. After it, publishing a new version is
 |---|---|---|
 | City data (`city-data.yml`) | GitHub Actions, every hour | Free (public repo) |
 | Android build (`android.yml`) | GitHub Actions, Ubuntu | Free |
-| iOS build (`ios.yml`) | GitHub Actions, **macOS** | Free (public repo) — no Mac needed |
+| iOS build (`ios.yml`) + `LHGO.ipa` to test on an iPhone | GitHub Actions, **macOS** | Free (public repo) — no Mac needed |
 | Community (accounts, posts, photos) | Firebase project `lhgo-stories` | Free Spark plan, no billing account |
 
 After your first push, open the **Actions** tab on GitHub and run
@@ -71,7 +71,40 @@ everything from it.
    also wants a web link for deletion requests: the privacy page explains how,
    plus your contact e-mail.
 
-## 3. Apple App Store
+## 3. iPhone
+
+### 3a. Test on your iPhone for free (no Apple Developer account)
+
+Every push builds **LHGO.ipa**, an unsigned iPhone app. Sideloadly signs it
+with your ordinary Apple ID and installs it from a Windows PC. It's free; the
+catch is that Apple makes such an install stop working after **7 days**, so
+you install it again (or let Sideloadly refresh it).
+
+Once, on the PC:
+1. Install **iTunes** and **iCloud** from Apple's website, not the Microsoft
+   Store (uninstall the Store versions first). The download links are on
+   https://sideloadly.io.
+2. Install **Sideloadly** from https://sideloadly.io.
+
+Each time you want the latest version:
+1. GitHub → **Actions** → **iOS** → the newest green run → **Artifacts** →
+   **LHGO-iphone** (sign in to GitHub first). Unzip it: you get `LHGO.ipa`.
+2. Plug the iPhone into the PC with a cable, unlock it, tap **Trust**.
+3. Open Sideloadly, drag `LHGO.ipa` onto it, type your Apple ID, click
+   **Start**, enter your password (and the code Apple sends, if asked).
+   Sideloadly says it sends them only to Apple's servers.
+4. First time only, on the iPhone:
+   - Settings → General → **VPN & Device Management** → tap your Apple ID
+     e-mail → **Trust**.
+   - Settings → Privacy & Security → **Developer Mode** → on (the iPhone
+     restarts and asks you to confirm).
+5. Open **LH GO**. Installing a newer `LHGO.ipa` with the same Apple ID
+   replaces the app and keeps your data (account, favourites).
+
+A free Apple ID can keep 3 such apps at a time. This build has its own bundle
+ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
+
+### 3b. TestFlight and the App Store ($99/year)
 
 1. Join the Apple Developer Program: https://developer.apple.com/programs/
    ($99/year). Note your **Team ID** (Membership page).
