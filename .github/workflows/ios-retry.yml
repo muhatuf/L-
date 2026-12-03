@@ -1,0 +1,57 @@
+name: iOS retry
+
+# GitHub's Macs are sometimes all busy ("Due to capacity constraints, jobs
+# targeting macOS arm64 runners may experience longer queue times"). A job
+# then waits about 15 minutes and fails with "The job was not acquired by
+# Runner of type hosted even after multiple attempts" — nothing is wrong with
+# the code. This re-runs such an iOS build, up to three more times, while it
+# is still the newest commit. A job that got a Mac and failed is a real
+# failure and is left alone.
+
+on:
+  workflow_run:
+    workflows: [ iOS ]
+    types: [ completed ]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: ios-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Re-run builds that never got a Mac
+        run: |
+          for round in 1 2 3; do
+            # Wait for the run to finish (a re-run may already be going).
+            for i in $(seq 1 90); do
+              [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .status)" = completed ] && break
+              sleep 60
+            done
+            run=$(gh api "repos/$GH_REPO/actions/runs/$RUN")
+            conclusion=$(jq -r .conclusion <<<"$run")
+            attempt=$(jq -r .run_attempt <<<"$run")
+            echo "Run $RUN, attempt $attempt: $conclusion"
+            [ "$conclusion" = failure ] || exit 0
+            [ "$attempt" -lt 4 ] || { echo "Still no Mac after $attempt attempts, giving up"; exit 0; }
+            latest=$(gh api "repos/$GH_REPO/commits/$(jq -r .head_branch <<<"$run")" --jq .sha)
+            [ "$(jq -r .head_sha <<<"$run")" = "$latest" ] || { echo "A newer commit has its own build"; exit 0; }
+            ran=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '[.jobs[]
+              | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")
+              | select((.runner_name // "") != "")] | length')
+            [ "$ran" = 0 ] || { echo "A job failed on a Mac: a real failure, not retrying"; exit 0; }
+            echo "No Mac was free: re-running the failed jobs"
+            gh run rerun "$RUN" --failed
+            sleep 120
+          done
