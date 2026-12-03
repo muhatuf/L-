@@ -41,6 +41,29 @@ everything from it.
    `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_BUCKET`
    (values are in your local `google-services.json`, which stays out of git).
 
+### Keep the city data on time (optional, 10 minutes)
+
+The **City data** workflow asks GitHub to run it twice an hour, but GitHub
+runs schedules late or skips them when it is busy (once, only one run came in
+36 hours). The app copes — it fetches the weather itself and never shows what
+has already passed — but events, fuel prices and LiA alerts then age. A free
+outside timer makes it dependable:
+
+1. GitHub → your picture → **Settings → Developer settings → Personal access
+   tokens → Fine-grained tokens → Generate new token**. Name `LH GO data`,
+   the longest expiry offered (note when to renew it), **Only select
+   repositories** → `L-`, then **Repository permissions → Actions: Read and
+   write**. Generate and copy it. It can only start, re-run or cancel this
+   repository's workflows — no code, no secrets — and you can revoke it any time.
+2. https://cron-job.org (free) → create an account → **Create cronjob**:
+   - URL: `https://api.github.com/repos/muhatuf/L-/actions/workflows/city-data.yml/dispatches`
+   - Schedule: every hour (say at minute 20).
+   - In the advanced settings: method **POST**; headers
+     `Accept: application/vnd.github+json`, `Authorization: Bearer <your token>`,
+     `X-GitHub-Api-Version: 2022-11-28`; body `{"ref":"master"}`.
+3. Save, then **Test run**: it should answer `204`, and GitHub → Actions →
+   City data shows a new run.
+
 ## 2. Google Play
 
 1. Create a developer account: https://play.google.com/console ($25, once).

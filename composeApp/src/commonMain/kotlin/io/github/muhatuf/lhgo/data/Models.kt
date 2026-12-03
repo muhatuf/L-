@@ -2,6 +2,7 @@ package io.github.muhatuf.lhgo.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -21,6 +22,8 @@ data class Pulse(
     val beach: Beach? = null,
     val events: EventsSlice? = null,
     val ferries: List<Sailing> = emptyList(),
+    /** Set by the app, never published: when the weather was fetched live because this file was late. */
+    @Transient val weatherAt: String = "",
 )
 
 @Serializable

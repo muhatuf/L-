@@ -2,7 +2,9 @@ package io.github.muhatuf.lhgo.data
 
 import io.github.muhatuf.lhgo.platform.LocalStore
 import io.github.muhatuf.lhgo.platform.createHttpClient
+import io.github.muhatuf.lhgo.util.PARIS
 import io.github.muhatuf.lhgo.util.now
+import kotlinx.datetime.toLocalDateTime
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
@@ -93,7 +95,27 @@ object Repo {
         return Loaded(json.decodeFromString(decoder, disk), true, now())
     }
 
-    suspend fun pulse(force: Boolean = false) = cached("pulse.json", 10.minutes, force, Pulse.serializer())
+    /**
+     * The city pulse as it is true right now: the weather fetched live when the
+     * published copy is late, today's events worked out again when the file is
+     * from another day, and nothing that has already happened (see Fresh.kt).
+     * Screens that show no weather pass [liveWeather] = false.
+     */
+    suspend fun pulse(force: Boolean = false, liveWeather: Boolean = true): Loaded<Pulse> {
+        val raw = cached("pulse.json", 10.minutes, force, Pulse.serializer())
+        var p = raw.value
+        val t = now()
+        if (liveWeather && !p.weatherFresh(t)) {
+            LiveWeather.get(force)?.let { (at, w) ->
+                p = p.copy(weather = w, stale = p.stale - "weather", weatherAt = at.toString())
+            }
+        }
+        val day = t.toLocalDateTime(PARIS).date
+        if (p.generatedOn() != day) {
+            runCatching { events().value }.getOrNull()?.let { p = p.copy(events = eventsSlice(it, day)) }
+        }
+        return Loaded(p.asOf(t), raw.offline, raw.at)
+    }
     suspend fun events(force: Boolean = false) =
         cached("events.json", 1.hours, force, ListSerializer(Event.serializer()))
     suspend fun places() = cached("places.json", 12.hours, false, Places.serializer())

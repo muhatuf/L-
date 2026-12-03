@@ -77,12 +77,20 @@ import io.github.muhatuf.lhgo.ui.components.SectionTitle
 import io.github.muhatuf.lhgo.ui.theme.Escale
 import io.github.muhatuf.lhgo.ui.theme.Good
 import io.github.muhatuf.lhgo.ui.theme.Manche
+import io.github.muhatuf.lhgo.data.WEATHER_MAX_AGE
+import io.github.muhatuf.lhgo.data.asOf
+import io.github.muhatuf.lhgo.i18n.staleSourceLabel
+import io.github.muhatuf.lhgo.util.PARIS
 import io.github.muhatuf.lhgo.util.hhmm
 import io.github.muhatuf.lhgo.util.minutesUntil
+import io.github.muhatuf.lhgo.util.now
 import io.github.muhatuf.lhgo.util.nowParis
 import io.github.muhatuf.lhgo.util.parseInstant
 import kotlinx.coroutines.delay
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -120,7 +128,8 @@ fun NowScreen(
         onRefresh = { scope.launch { refreshing = true; load(true); refreshing = false } },
         modifier = Modifier.fillMaxSize(),
     ) {
-        val pulse = data?.value
+        // Re-checked every minute, so an hour or a tide that has just passed drops off.
+        val pulse = remember(data, tick) { data?.value?.asOf(now()) }
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
@@ -161,29 +170,48 @@ fun NowScreen(
 @Composable
 private fun Header(pulse: Pulse?, offline: Boolean, tick: Int) {
     val fr = LocalFrench.current
-    val now = remember(tick) { nowParis() }
-    val greet = when (now.hour) {
+    val clock = remember(tick) { nowParis() }
+    val greet = when (clock.hour) {
         in 5..11 -> t("Bonjour", "Good morning")
         in 12..17 -> t("Bon après-midi", "Good afternoon")
         in 18..23 -> t("Bonsoir", "Good evening")
         else -> t("Bonne nuit", "Good night")
     }
     Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
-        Text(shortDate(now.date, fr).replaceFirstChar { it.uppercase() },
+        Text(shortDate(clock.date, fr).replaceFirstChar { it.uppercase() },
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("$greet, Le Havre", style = MaterialTheme.typography.headlineLarge)
-        val updated = parseInstant(pulse?.generatedAt)?.hhmm()
-        if (updated != null) {
+        // "Live" only when the newest data really is recent: the published
+        // file, or the weather the phone fetched itself when that file was late.
+        val live = parseInstant(pulse?.weatherAt)
+        val latest = listOfNotNull(parseInstant(pulse?.generatedAt), live).maxOrNull()
+        if (latest != null) {
+            val cut = offline && live == null
+            val fresh = !cut && now() - latest <= WEATHER_MAX_AGE
+            val stamp = dataTime(latest, fr)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(7.dp).clip(MaterialTheme.shapes.extraLarge).background(if (offline) Escale else Good))
+                Box(Modifier.size(7.dp).clip(MaterialTheme.shapes.extraLarge).background(if (fresh) Good else Escale))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (offline) t("Hors ligne — données de $updated", "Offline — data from $updated")
-                    else t("En direct · mis à jour à $updated", "Live · updated at $updated"),
+                    when {
+                        cut -> t("Hors ligne — données $stamp", "Offline — data $stamp")
+                        fresh -> t("En direct · mis à jour à ${latest.hhmm()}", "Live · updated at ${latest.hhmm()}")
+                        else -> t("Données $stamp", "Data $stamp")
+                    },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+    }
+}
+
+/** When some data is from: "de 09:55" today, "du mer. 2 déc. à 22:30" another day. */
+private fun dataTime(at: Instant, fr: Boolean): String {
+    val day = at.toLocalDateTime(PARIS).date
+    return when {
+        day == nowParis().date -> if (fr) "de ${at.hhmm()}" else "from ${at.hhmm()}"
+        fr -> "du ${shortDate(day, true)} à ${at.hhmm()}"
+        else -> "from ${shortDate(day, false)}, ${at.hhmm()}"
     }
 }
 
@@ -428,9 +456,15 @@ private fun AirAndFerry(p: Pulse) {
                 Text(at?.hhmm() ?: "—", style = MaterialTheme.typography.titleLarge)
                 Text(t("→ ${out.to}", "→ ${out.to}"), style = MaterialTheme.typography.bodyMedium)
                 at?.let {
+                    val local = it.toLocalDateTime(PARIS)
+                    val today = nowParis().date
+                    val day = when (local.date) {
+                        today -> if (local.hour >= 17) t("Ce soir", "Tonight") else t("Aujourd'hui", "Today")
+                        today.plus(DatePeriod(days = 1)) -> t("Demain", "Tomorrow")
+                        else -> shortDate(local.date, fr)
+                    }
                     Text(
-                        if (it.toLocalDateTime(io.github.muhatuf.lhgo.util.PARIS).date == nowParis().date) t("Ce soir · Brittany Ferries", "Tonight · Brittany Ferries")
-                        else "Brittany Ferries",
+                        "$day · Brittany Ferries",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -441,10 +475,15 @@ private fun AirAndFerry(p: Pulse) {
 
 @Composable
 private fun Footer(p: Pulse) {
+    val fr = LocalFrench.current
+    val late = p.stale.map { staleSourceLabel(it, fr) }.joinToString()
+    // When the phone fetched the weather itself, say how old everything else is.
+    val rest = parseInstant(p.generatedAt)?.takeIf { p.weatherAt.isNotEmpty() }?.let { dataTime(it, fr) }
     Text(
         t("Sources : Open-Meteo, LiA, Voi, Brittany Ferries, prix-carburants.gouv.fr, Office de Tourisme Le Havre Étretat. Marées calculées, indicatives.",
           "Sources: Open-Meteo, LiA, Voi, Brittany Ferries, prix-carburants.gouv.fr, Le Havre Étretat Tourist Office. Tide times are computed estimates.") +
-            if (p.stale.isNotEmpty()) t(" Données en retard : ${p.stale.joinToString()}.", " Delayed: ${p.stale.joinToString()}.") else "",
+            (if (late.isNotEmpty()) t(" Données en retard : $late.", " Delayed: $late.") else "") +
+            (rest?.let { t(" Météo en direct ; autres données $it.", " Live weather; everything else $it.") } ?: ""),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
     )

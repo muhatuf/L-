@@ -47,6 +47,8 @@ import io.github.muhatuf.lhgo.data.Event
 import io.github.muhatuf.lhgo.data.Places
 import io.github.muhatuf.lhgo.data.Repo
 import io.github.muhatuf.lhgo.data.Trail
+import io.github.muhatuf.lhgo.data.spans
+import io.github.muhatuf.lhgo.data.weekendOf
 import io.github.muhatuf.lhgo.i18n.LocalFrench
 import io.github.muhatuf.lhgo.i18n.categoryLabel
 import io.github.muhatuf.lhgo.i18n.monthShort
@@ -61,11 +63,7 @@ import io.github.muhatuf.lhgo.ui.theme.Good
 import io.github.muhatuf.lhgo.ui.theme.Manche
 import io.github.muhatuf.lhgo.util.parseDate
 import io.github.muhatuf.lhgo.util.today
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import kotlin.math.roundToInt
 
 private enum class When { All, Today, Weekend }
@@ -102,12 +100,6 @@ fun ExploreScreen(
     }
 }
 
-private fun spans(e: Event, d: LocalDate): Boolean {
-    val a = parseDate(e.dateStart) ?: return false
-    val b = parseDate(e.dateEnd) ?: a
-    return d >= a && d <= b
-}
-
 @Composable
 private fun Agenda(padding: PaddingValues, onEvent: (Event) -> Unit) {
     val fr = LocalFrench.current
@@ -142,12 +134,10 @@ private fun Agenda(padding: PaddingValues, onEvent: (Event) -> Unit) {
         when {
             all != null -> {
                 val day = today()
-                val sat = if (day.dayOfWeek == DayOfWeek.SUNDAY) day.minus(DatePeriod(days = 1))
-                    else day.plus(DatePeriod(days = (DayOfWeek.SATURDAY.ordinal - day.dayOfWeek.ordinal + 7) % 7))
-                val sun = sat.plus(DatePeriod(days = 1))
+                val (sat, sun) = weekendOf(day)
                 val shown = all.filter { e ->
-                    (whenSel == When.All || (whenSel == When.Today && spans(e, day)) ||
-                        (whenSel == When.Weekend && (spans(e, sat) || spans(e, sun)))) &&
+                    (whenSel == When.All || (whenSel == When.Today && e.spans(day)) ||
+                        (whenSel == When.Weekend && (e.spans(sat) || e.spans(sun)))) &&
                         (!freeOnly || e.isFree) &&
                         (cat == null || cat in e.category.split(','))
                 }

@@ -154,7 +154,9 @@ def sea(s) -> dict[str, Any]:
         "water_temp": c["sea_surface_temperature"],
         "tide": {
             "rising": rising,
-            "next": upcoming[:6],
+            # About three days of turns: the app drops past ones itself, so a
+            # late run still leaves it the next tides to show.
+            "next": upcoming[:12],
             "approx": True,   # model-derived, not SHOM official tables
         },
     }
@@ -195,6 +197,9 @@ def beach_index(w: dict[str, Any] | None, sea_: dict[str, Any] | None) -> dict[s
 
     Deliberately simple and explainable: start at 10, subtract for each thing
     that would ruin the outing, and report the biggest culprit as the reason.
+
+    The app works the same score out itself from the hours it shows
+    (composeApp/.../data/BeachIndex.kt): change both together.
     """
     if not w:
         return None
@@ -353,7 +358,8 @@ def voi(s) -> dict[str, Any]:
 
 def _events_slice(events: list[dict[str, Any]]) -> dict[str, Any]:
     today = now().date()
-    sat = today + timedelta(days=(5 - today.weekday()) % 7)
+    # This weekend; on a Sunday, still the current one (as the app's agenda counts it).
+    sat = today - timedelta(days=1) if today.weekday() == 6 else today + timedelta(days=(5 - today.weekday()) % 7)
     sun = sat + timedelta(days=1)
 
     def spans(e, d):
@@ -406,8 +412,9 @@ def build(previous: dict[str, Any] | None, events: list[dict[str, Any]],
 
     if ferries:
         t = now()
+        # Two days or so of sailings, so a late run still has the next ones.
         out["ferries"] = [f for f in ferries.get("sailings", [])
-                          if datetime.fromisoformat(f["depart"]) >= t][:4]
+                          if datetime.fromisoformat(f["depart"]) >= t][:8]
     else:
         out["ferries"] = prev.get("ferries", [])
     return out

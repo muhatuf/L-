@@ -148,3 +148,14 @@ fun shortDate(date: kotlinx.datetime.LocalDate, fr: Boolean): String {
 }
 
 fun monthShort(month: Int, fr: Boolean) = (if (fr) MONTHS_FR else MONTHS_EN)[month - 1]
+
+/** A data source the data job flags as late ("stale"), named the way people would say it. */
+fun staleSourceLabel(key: String, fr: Boolean): String = when (key) {
+    "weather" -> if (fr) "météo" else "weather"
+    "sea" -> if (fr) "mer et marées" else "sea and tides"
+    "air" -> if (fr) "qualité de l'air" else "air quality"
+    "fuel" -> if (fr) "carburants" else "fuel prices"
+    "lia_alerts" -> if (fr) "infos réseau LiA" else "LiA network info"
+    "voi" -> "Voi"
+    else -> key
+}

@@ -13,8 +13,8 @@ See [`docs/VISION.md`](docs/VISION.md) for the product and
 |---|---|
 | `composeApp/` | The app — Kotlin Multiplatform + Compose Multiplatform |
 | `iosApp/` | iOS wrapper; the Xcode project is generated with XcodeGen |
-| `pipeline/` | Python data pipeline, published hourly to the `data` branch |
-| `.github/workflows/` | City data (hourly), Android APK, iOS build, iPhone `.ipa` + TestFlight |
+| `pipeline/` | Python data pipeline, published to the `data` branch twice an hour |
+| `.github/workflows/` | City data (twice an hour), Android APK, iOS build, iPhone `.ipa` + TestFlight |
 | `firebase/` | Firestore and Storage security rules |
 | `legacy-android-app/` | The original 2025 Views app, kept for reference |
 

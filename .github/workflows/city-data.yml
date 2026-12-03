@@ -9,16 +9,22 @@ name: City data
 #   transit/…             daily    LiA network + per-stop departures
 #
 # The app fetches https://raw.githubusercontent.com/<owner>/<repo>/data/<file>
+#
+# GitHub runs scheduled workflows late or skips them when it is busy, so the
+# schedule asks twice an hour and each run rebuilds whatever has got too old
+# (by the times in manifest.json), not "whatever is due at this hour". The app
+# copes with late data on its own (live weather, nothing past is shown), and an
+# outside trigger can make the schedule dependable: docs/PUBLISHING.md, section 1.
 
 on:
   schedule:
-    - cron: '7 * * * *'        # every hour, off the top of the hour to dodge the rush
+    - cron: '7,37 * * * *'     # twice an hour, off the top of the hour to dodge the rush
   workflow_dispatch:
     inputs:
       full:
         description: 'Rebuild everything'
         type: boolean
-        default: true
+        default: false
   push:
     branches: [ master ]
     paths:
@@ -59,18 +65,32 @@ jobs:
 
       - name: Decide what to rebuild
         id: plan
+        env:
+          FULL: ${{ github.event_name == 'push' || inputs.full == true }}
+        # The pulse every run; the rest once it is older than its refresh time,
+        # read from the previous manifest (a file with no time is rebuilt).
         run: |
-          HOUR=$(date -u +%H)
-          FULL="${{ github.event_name == 'push' || inputs.full == true }}"
-          ARGS="--pulse"
-          if [ "$FULL" = "true" ] || [ ! -f site/places.json ] || [ ! -f site/guide.json ] || [ "$HOUR" = "02" ]; then
-            ARGS="$ARGS --places --transit --guide"
-          fi
-          if [ "$FULL" = "true" ] || [ ! -f site/events.json ] || [ $((10#$HOUR % 6)) -eq 4 ]; then
-            ARGS="$ARGS --events"
-          fi
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "Running with: $ARGS"
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          full = os.environ["FULL"] == "true"
+          try:
+              files = json.load(open("site/manifest.json"))["files"]
+          except (OSError, ValueError, KeyError):
+              files = {}
+          def due(name, hours):
+              built = (files.get(name) or {}).get("built_at")
+              if full or not built or not os.path.exists(os.path.join("site", name)):
+                  return True
+              return datetime.now(timezone.utc) - datetime.fromisoformat(built) > timedelta(hours=hours)
+          args = ["--pulse"]
+          if any(due(n, 20) for n in ("places.json", "guide.json", "transit/network.json")):
+              args += ["--places", "--transit", "--guide"]
+          if due("events.json", 5.5):
+              args.append("--events")
+          print("args=" + " ".join(args))
+          EOF
+          echo "Running with: $(grep '^args=' "$GITHUB_OUTPUT" | tail -1)"
 
       - name: Build
         run: python -m pipeline.build --out site ${{ steps.plan.outputs.args }}
