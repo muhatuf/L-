@@ -167,9 +167,9 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
 private const val FULL_SIDE = 1440.0
 private const val THUMB_SIDE = 480.0
 
-/** Redraws the image upright (drawing applies its EXIF orientation), scaled to fit [maxSide], as JPEG. */
+/** Redraws the image upright (drawing applies its EXIF orientation), scaled to fit [maxSide]. */
 @OptIn(ExperimentalForeignApi::class)
-private fun UIImage.jpeg(maxSide: Double, quality: Double): Triple<ByteArray, Int, Int>? {
+private fun UIImage.redrawn(maxSide: Double): Triple<UIImage, Double, Double>? {
     val (w0, h0) = size.useContents { width to height }
     if (w0 <= 0.0 || h0 <= 0.0) return null
     val k = minOf(1.0, maxSide / maxOf(w0, h0))
@@ -179,13 +179,29 @@ private fun UIImage.jpeg(maxSide: Double, quality: Double): Triple<ByteArray, In
     drawInRect(CGRectMake(0.0, 0.0, w, h))
     val out = UIGraphicsGetImageFromCurrentImageContext()
     UIGraphicsEndImageContext()
-    val data = out?.let { UIImageJPEGRepresentation(it, quality) } ?: return null
-    return Triple(data.toByteArray(), w.toInt(), h.toInt())
+    return out?.let { Triple(it, w, h) }
+}
+
+/**
+ * Upright JPEG fitting [maxSide] and at most [MAX_PHOTO_BYTES]: lowers the
+ * quality first, then the size. Returns the bytes and the pixel size.
+ */
+private fun UIImage.jpeg(maxSide: Double, quality: Int): Triple<ByteArray, Int, Int>? {
+    var side = maxSide
+    repeat(8) {
+        val (img, w, h) = redrawn(side) ?: return null
+        for (q in qualitiesFrom(quality)) {
+            val data = UIImageJPEGRepresentation(img, q / 100.0)?.toByteArray() ?: return null
+            if (data.size <= MAX_PHOTO_BYTES) return Triple(data, w.toInt(), h.toInt())
+        }
+        side = maxOf(w, h) * 0.8
+    }
+    return null
 }
 
 private fun prepare(image: UIImage): PickedPhoto? {
-    val full = image.jpeg(FULL_SIDE, 0.85) ?: return null
-    val thumb = image.jpeg(THUMB_SIDE, 0.78) ?: return null
+    val full = image.jpeg(FULL_SIDE, 85) ?: return null
+    val thumb = image.jpeg(THUMB_SIDE, 78) ?: return null
     return PickedPhoto(full.first, thumb.first, full.second, full.third)
 }
 

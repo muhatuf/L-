@@ -249,6 +249,8 @@ object Auth {
         val p = cur.copy(name = name.trim().take(40), bio = bio.trim().take(160), photo = photo)
         Community.saveProfile(p)
         setMe(p)
+        // Only once saved, so the profile never points to a deleted photo.
+        if (cur.photo.isNotEmpty() && cur.photo != p.photo) Community.dropPhoto(cur.photo)
         p
     }
 }

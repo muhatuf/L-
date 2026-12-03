@@ -223,7 +223,7 @@ private fun EditProfile(p: Profile, onClose: () -> Unit) {
     val pick = rememberPhotoPicker(1) { got ->
         val chosen = got.firstOrNull() ?: run { busy = false; return@rememberPhotoPicker }
         scope.launch {
-            Community.uploadAvatar(chosen, photo)
+            Community.uploadAvatar(chosen)
                 .onSuccess { url -> photo = url; Auth.updateProfile(p.name, p.bio, url) }
                 .onFailure { error = communityError(it, fr) }
             busy = false

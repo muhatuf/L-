@@ -1,4 +1,4 @@
-"""Checks firestore.rules and storage.rules against the local Firebase emulators.
+"""Checks firestore.rules (and the unused storage.rules) against the local Firebase emulators.
 
 Start the emulators first (from this folder, Java 21 on PATH):
     firebase emulators:start --project demo-lhgo --only auth,firestore,storage
@@ -7,6 +7,7 @@ then run:  python rules_test.py
 Everything here talks to 127.0.0.1 only; the accounts are throwaway emulator
 accounts. Data is wiped at the start of each run.
 """
+import base64
 import json
 import sys
 import time
@@ -85,6 +86,15 @@ def like(tok, uid, doc_id, on=True):
                          "currentDocument": {"exists": True}}])
 
 
+def put_photo(tok, doc_id, uid, data, extra=None):
+    """Saves a photo document the way the app does (POST with a chosen id)."""
+    value = data if isinstance(data, dict) else {"bytesValue": base64.b64encode(data).decode()}
+    fields = {"uid": s(uid), "data": value}
+    fields.update(extra or {})
+    h = {"Authorization": f"Bearer {tok}"} if tok else {}
+    return requests.post(f"{DOCS}/photos?documentId={doc_id}&key={KEY}", headers=h, json={"fields": fields})
+
+
 def upload(tok, name, data=b"\xff\xd8\xff\xe0jpeg", ctype="image/jpeg"):
     return requests.post(f"{STORAGE}?uploadType=media&name={requests.utils.quote(name, safe='')}",
                          headers={"Authorization": f"Firebase {tok}", "Content-Type": ctype}, data=data)
@@ -159,7 +169,45 @@ def main():
     check("...but only among published posts", not r.ok)
     check("and take my like back", like(c_tok, c_uid, "p1", on=False).ok)
 
-    # Storage
+    # Photos kept in Firestore
+    jpeg = b"\xff\xd8\xff\xe0" + b"x" * 2000
+    check("account saves a photo", put_photo(b_tok, "p1-0", b_uid, jpeg).ok)
+    check("anonymous cannot save a photo", not put_photo(a_tok, "a-0", a_uid, jpeg).ok)
+    check("cannot save a photo as someone else", not put_photo(c_tok, "c-0", b_uid, jpeg).ok)
+    check("photo ids cannot be taken over", not put_photo(b_tok, "p1-0", b_uid, jpeg).ok)
+    check("photos must be bytes",
+          not put_photo(b_tok, "p1-s", b_uid, {"stringValue": "not bytes"}).ok)
+    check("photos have no extra fields",
+          not put_photo(b_tok, "p1-x", b_uid, jpeg, extra={"name": s("x")}).ok)
+    check("a 880 KB photo fits", put_photo(b_tok, "p1-big", b_uid, b"\xff" * 880_000).ok)
+    check("a 950 KB photo is refused", not put_photo(b_tok, "p1-huge", b_uid, b"\xff" * 950_000).ok)
+    r = requests.get(f"{DOCS}/photos/p1-0?mask.fieldPaths=data&key={KEY}")
+    check("anyone can see a photo",
+          r.ok and base64.b64decode(r.json()["fields"]["data"]["bytesValue"]) == jpeg)
+    check("nobody can change a photo",
+          not requests.patch(f"{DOCS}/photos/p1-0", headers={"Authorization": f"Bearer {b_tok}"},
+                             json={"fields": {"uid": s(b_uid), "data": {"bytesValue": "AAAA"}}}).ok)
+    mine = lambda uid: {"structuredQuery": {
+        "from": [{"collectionId": "photos"}], "select": {"fields": [{"fieldPath": "uid"}]},
+        "where": {"fieldFilter": {"field": {"fieldPath": "uid"}, "op": "EQUAL", "value": s(uid)}}}}
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", headers={"Authorization": f"Bearer {b_tok}"}, json=mine(b_uid))
+    check("I can list my own photos (names only)",
+          r.ok and sum("document" in x for x in r.json()) == 2
+          and all("data" not in x["document"].get("fields", {}) for x in r.json() if "document" in x))
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", headers={"Authorization": f"Bearer {c_tok}"}, json=mine(b_uid))
+    check("...but not someone else's", not r.ok)
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", json={"structuredQuery": {"from": [{"collectionId": "photos"}]}})
+    check("nobody can list all photos", not r.ok)
+    check("others cannot delete my photo",
+          not requests.delete(f"{DOCS}/photos/p1-0", headers={"Authorization": f"Bearer {c_tok}"}).ok)
+    check("I can delete my photo",
+          requests.delete(f"{DOCS}/photos/p1-0", headers={"Authorization": f"Bearer {b_tok}"}).ok)
+    check("deleting a photo that is already gone is fine",
+          requests.delete(f"{DOCS}/photos/p1-0", headers={"Authorization": f"Bearer {b_tok}"}).ok)
+    r = commit(b_tok, [{"delete": f"{DB}/documents/photos/p1-big"}])
+    check("I can delete my photos in a batch", r.ok)
+
+    # Storage (only used once the project is on the Blaze plan)
     check("account uploads into own folder", upload(b_tok, f"stories/{b_uid}/p1/0.jpg").ok)
     check("anonymous cannot upload", not upload(a_tok, f"stories/{a_uid}/x/0.jpg").ok)
     check("cannot upload into someone else's folder", not upload(c_tok, f"stories/{b_uid}/p1/1.jpg").ok)

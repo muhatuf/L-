@@ -204,7 +204,8 @@ fun PostCard(
                 )
             }
             IconButton(onClick = {
-                val link = s.photos.firstOrNull()?.url?.let { "\n$it" }.orEmpty()
+                // Only web links mean something outside the app (photos kept in Firestore have none).
+                val link = s.photos.firstOrNull()?.url?.takeIf { it.startsWith("https://") }?.let { "\n$it" }.orEmpty()
                 share((if (fr) "${s.author} sur LH GO : " else "${s.author} on LH GO: ") + s.text.take(300) + link)
             }) { Icon(Icons.Rounded.Share, t("Partager", "Share")) }
         }

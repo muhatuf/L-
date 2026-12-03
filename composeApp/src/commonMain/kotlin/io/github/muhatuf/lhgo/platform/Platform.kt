@@ -51,9 +51,19 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 /**
  * A photo ready to share: a large JPEG (longest side 1440 px) for viewing, a
  * small one (480 px) for grids and circles, and the large one's size. Rotation
- * from the camera is already applied.
+ * from the camera is already applied, and each JPEG is at most [MAX_PHOTO_BYTES].
  */
 class PickedPhoto(val full: ByteArray, val thumb: ByteArray, val width: Int, val height: Int)
+
+/**
+ * Largest JPEG we save. Photos are kept in Firestore documents, which hold at
+ * most 1 MiB (firestore.rules allows 900 KiB); a typical 1440 px photo is
+ * 200-500 KB, and busier ones get a lower quality or a smaller size to fit.
+ */
+const val MAX_PHOTO_BYTES = 900_000
+
+/** JPEG qualities to try, best first, until a photo fits [MAX_PHOTO_BYTES]. */
+internal fun qualitiesFrom(start: Int): List<Int> = (listOf(start) + listOf(75, 65, 55).filter { it < start })
 
 /** Opens the system photo picker for up to [max] photos; delivers them in order (empty if cancelled). */
 @Composable

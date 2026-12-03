@@ -10,21 +10,33 @@ Everything here is a one-time setup. After it, publishing a new version is
 | City data (`city-data.yml`) | GitHub Actions, every hour | Free (public repo) |
 | Android build (`android.yml`) | GitHub Actions, Ubuntu | Free |
 | iOS build (`ios.yml`) | GitHub Actions, **macOS** | Free (public repo) — no Mac needed |
-| Community stories | Firebase project `lhgo-stories` | Free tier is plenty |
+| Community (accounts, posts, photos) | Firebase project `lhgo-stories` | Free Spark plan, no billing account |
 
 After your first push, open the **Actions** tab on GitHub and run
 **City data → Run workflow** once, so the `data` branch exists. The app reads
 everything from it.
 
-## 1. Firebase (community stories)
+## 1. Firebase (community: accounts, posts, photos)
 
 1. Firebase console → project **lhgo-stories** → **Authentication** →
-   Sign-in method → enable **Anonymous**.
+   Sign-in method → enable **Anonymous** (likes without an account) and
+   **Email/Password** (accounts).
 2. **Firestore Database → Rules**: paste `firebase/firestore.rules`, Publish.
-3. **Storage → Rules**: paste `firebase/storage.rules`, Publish.
-4. To publish a story someone submitted: Firestore → `stories` → open the
-   document → set `isCurated` to `true`. Reports land in `reports`.
-5. For CI builds to include stories, add three repository secrets
+   Paste it again whenever that file changes.
+3. **Firestore Database → Indexes**: composite index on `stories`:
+   `isCurated` Ascending, `timestamp` Descending (the newest-first feed).
+   Until it is built, the app shows posts unordered.
+4. **Photos live in Firestore** (the `photos` collection, one JPEG of at
+   most 900 KB per document), not in Cloud Storage: a new project only gets
+   a Storage bucket on the paid Blaze plan. The free plan allows 1 GiB stored
+   (about 2,000 photos), 50,000 reads a day and 10 GiB downloaded a month;
+   phones cache each photo, so it is downloaded once per phone. If LH GO
+   outgrows that: upgrade to Blaze, paste `firebase/storage.rules` in
+   Storage → Rules, set `PHOTOS_IN_STORAGE = true` in `Community.kt`.
+   Photos already posted keep working.
+5. Posts go live at once. To hide one: Firestore → `stories` → open the
+   document → set `isCurated` to `false`. Reports land in `reports`.
+6. For CI builds to include the community, add three repository secrets
    (GitHub → Settings → Secrets and variables → Actions):
    `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_BUCKET`
    (values are in your local `google-services.json`, which stays out of git).
@@ -53,23 +65,38 @@ everything from it.
    `docs/store/play-icon-512.png`; screenshots from the app; privacy policy
    URL `https://muhatuf.github.io/L-/privacy.html` (see section 4).
 6. Data safety form: location (approximate & precise, not stored, used for
-   "near you"); photos (only if the user attaches one to a story);
-   no account, no ads, no tracking.
+   "near you"); email address and name (only for members, to sign in and
+   show their profile); photos and posts (user content, public); user IDs
+   (likes). No ads, no tracking. Accounts can be deleted in the app; the form
+   also wants a web link for deletion requests: the privacy page explains how,
+   plus your contact e-mail.
 
 ## 3. Apple App Store
 
 1. Join the Apple Developer Program: https://developer.apple.com/programs/
    ($99/year). Note your **Team ID** (Membership page).
 2. App Store Connect → Apps → **+** → New App, bundle ID
-   `io.github.muhatuf.lhgo`, name **LH GO**.
+   `io.github.muhatuf.lhgo`, name **LH GO**. If the bundle ID is not in the
+   list, first add it at developer.apple.com → Certificates, IDs & Profiles →
+   Identifiers → **+** → App IDs → App → explicit `io.github.muhatuf.lhgo`.
 3. App Store Connect → Users and Access → Integrations → **App Store Connect
-   API** → generate a key with **App Manager** role. Download the `.p8`.
+   API** → generate a key with **Admin** access (the cloud build signs the app
+   with a cloud-managed certificate, which App Manager keys are refused).
+   Download the `.p8`: Apple lets you download it only once.
 4. Add repository secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
    and `ASC_KEY_P8` (the full text of the `.p8` file).
 5. GitHub → Actions → **iOS** → Run workflow → tick **testflight**.
    The build is signed in the cloud and appears in TestFlight in ~15 min.
-6. Review notes for Apple: stories are moderated before publication, every
-   story has Report and Hide-author actions (guideline 1.2).
+6. **Test it on your iPhone**: App Store Connect → your app → **TestFlight**
+   → Internal Testing → **+** → create a group, add yourself (your Apple ID
+   must be a member of the team; the account holder already is). On the
+   iPhone, install **TestFlight** from the App Store, sign in with that Apple
+   ID, open the invitation e-mail or the TestFlight app, tap **Install**.
+   Every new build you send shows up there.
+7. Review notes for Apple: posts go live at once; every post has Report and
+   Hide-author actions, and the owner hides reported posts (guideline 1.2).
+   Accounts can be deleted in the app (guideline 5.1.1(v)). Give Apple a
+   demo account (e-mail + password) so the reviewer can try posting.
 
 ## 4. Website and privacy policy
 
@@ -82,5 +109,6 @@ privacy policy at `/privacy.html` — use that URL in both stores.
 - [ ] Privacy policy live at the URL above.
 - [ ] Contact e-mail in both store listings (required for user content).
 - [ ] Test posting a story end to end once Firebase rules are in place.
+- [ ] Moderation beyond Report / Hide (posts are published at once).
 - [ ] Bump `versionCode`/`versionName` (Android) and `MARKETING_VERSION`
       (iOS `project.yml`) for every release.

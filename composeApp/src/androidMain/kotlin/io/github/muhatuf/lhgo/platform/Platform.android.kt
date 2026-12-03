@@ -169,9 +169,23 @@ private const val THUMB_SIDE = 480
 
 /** Upright, downscaled JPEGs: big enough for a phone screen, kind to data plans. */
 private fun preparePhoto(ctx: Context, uri: Uri): PickedPhoto? {
-    val full = decodeUpright(ctx, uri, FULL_SIDE)?.scaledDown(FULL_SIDE) ?: return null
-    val thumb = full.scaledDown(THUMB_SIDE)
-    return PickedPhoto(full.toJpeg(85), thumb.toJpeg(78), full.width, full.height)
+    val big = decodeUpright(ctx, uri, FULL_SIDE)?.scaledDown(FULL_SIDE) ?: return null
+    val (full, fullBitmap) = big.toJpegThatFits(85)
+    val (thumb, _) = big.scaledDown(THUMB_SIDE).toJpegThatFits(78)
+    return PickedPhoto(full, thumb, fullBitmap.width, fullBitmap.height)
+}
+
+/** A JPEG of at most [MAX_PHOTO_BYTES]: lowers the quality first, then the size. Returns the bitmap it encoded too. */
+private fun Bitmap.toJpegThatFits(quality: Int): Pair<ByteArray, Bitmap> {
+    var img = this
+    repeat(8) {
+        for (q in qualitiesFrom(quality)) {
+            val out = img.toJpeg(q)
+            if (out.size <= MAX_PHOTO_BYTES) return out to img
+        }
+        img = img.scaledDown((maxOf(img.width, img.height) * 0.8).roundToInt().coerceAtLeast(1))
+    }
+    return img.toJpeg(55) to img
 }
 
 private fun decodeUpright(ctx: Context, uri: Uri, maxSide: Int): Bitmap? {

@@ -9,6 +9,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -196,6 +197,48 @@ object Community {
     private suspend fun accountToken(): String =
         Auth.token(createAnonymous = false)?.takeIf { Auth.hasAccount } ?: throw FirebaseError("NOT_SIGNED_IN", 0)
 
+    private suspend fun commit(writes: List<JsonObject>, tok: String): HttpResponse =
+        Repo.http.post("${Fb.documents}:commit?key=${Fb.key}") {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $tok")
+            setBody(buildJsonObject { put("writes", JsonArray(writes)) }.toString())
+        }.ensureOk()
+
+    // ---- photos -------------------------------------------------------------
+
+    /**
+     * Where photos go. Cloud Storage is their natural home, but a new Firebase
+     * project only gets a Storage bucket on the paid Blaze plan, so for now
+     * they live in Firestore ([PhotoStore]). After upgrading, set this to true
+     * and publish firebase/storage.rules. Either kind of photo keeps loading.
+     */
+    private const val PHOTOS_IN_STORAGE = false
+
+    /** Saves one JPEG and returns the reference that posts and profiles keep. */
+    private suspend fun savePhoto(jpeg: ByteArray, docId: String, storagePath: String, uid: String, tok: String): String =
+        if (PHOTOS_IN_STORAGE) upload(storagePath, jpeg, tok) else PhotoStore.put(docId, jpeg, uid, tok)
+
+    /** Deletes a photo we saved, wherever it lives. Missing ones are fine. */
+    private suspend fun deletePhoto(url: String, tok: String) {
+        if (PhotoStore.idOf(url) != null) PhotoStore.delete(url, tok) else deleteFile(url, tok)
+    }
+
+    /** Deletes every photo a member kept in Firestore, a few hundred per request (account deletion). */
+    private suspend fun deleteStoredPhotosOf(uid: String, tok: String) {
+        val mine = buildJsonObject {
+            put("from", jsonArrayOf(buildJsonObject { put("collectionId", "photos") }))
+            put("where", where("uid", fsString(uid)))
+            // Names only: each photo weighs up to a megabyte.
+            put("select", buildJsonObject { put("fields", jsonArrayOf(buildJsonObject { put("fieldPath", "uid") })) })
+            put("limit", 300)
+        }
+        repeat(50) {
+            val names = runQuery(mine, tok).mapNotNull { it["name"]?.jsonPrimitive?.contentOrNull }
+            if (names.isEmpty()) return
+            commit(names.map { n -> buildJsonObject { put("delete", n) } }, tok)
+        }
+    }
+
     private suspend fun upload(name: String, jpeg: ByteArray, tok: String): String {
         val encoded = name.encodeURLParameter()
         val r = Repo.http.post("${Fb.storage}?uploadType=media&name=$encoded") {
@@ -208,7 +251,7 @@ object Community {
         return "${Fb.storage}/$encoded?alt=media" + (token?.let { "&token=$it" } ?: "")
     }
 
-    /** Deletes a file we uploaded, given its download URL. Missing files are fine. */
+    /** Deletes a file we uploaded to Cloud Storage, given its download URL. Missing files are fine. */
     private suspend fun deleteFile(url: String, tok: String) {
         if (!url.startsWith(Fb.storage)) return
         val encoded = url.substringAfter("/o/").substringBefore('?')
@@ -216,7 +259,7 @@ object Community {
     }
 
     /**
-     * Publishes a post: uploads each photo (large + thumbnail), then creates
+     * Publishes a post: saves each photo (large + thumbnail), then creates
      * the document with a server timestamp. [onProgress] gets (done, total).
      */
     suspend fun post(caption: String, place: String, photos: List<PickedPhoto>, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result<Story> =
@@ -225,12 +268,13 @@ object Community {
             val uid = Auth.uid!!
             val me = Auth.me
             val id = newId()
+            val saved = ArrayList<String>() // every photo saved so far, to clean up if the post fails
             val uploaded = ArrayList<Photo>()
             try {
                 photos.forEachIndexed { i, p ->
                     onProgress(i, photos.size)
-                    val full = upload("stories/$uid/$id/$i.jpg", p.full, tok)
-                    val thumb = upload("stories/$uid/$id/${i}_t.jpg", p.thumb, tok)
+                    val full = savePhoto(p.full, "$id-$i", "stories/$uid/$id/$i.jpg", uid, tok).also { saved += it }
+                    val thumb = savePhoto(p.thumb, "$id-${i}t", "stories/$uid/$id/${i}_t.jpg", uid, tok).also { saved += it }
                     uploaded += Photo(full, thumb, p.width, p.height)
                 }
                 onProgress(photos.size, photos.size)
@@ -257,11 +301,7 @@ object Community {
                     }))
                     put("currentDocument", buildJsonObject { put("exists", false) })
                 }
-                val r = Repo.http.post("${Fb.documents}:commit?key=${Fb.key}") {
-                    contentType(ContentType.Application.Json)
-                    header("Authorization", "Bearer $tok")
-                    setBody(buildJsonObject { put("writes", jsonArrayOf(write)) }.toString())
-                }.ensureOk()
+                val r = commit(listOf(write), tok)
                 val ts = runCatching {
                     Repo.json.parseToJsonElement(r.bodyAsText()).jsonObject["writeResults"]!!.jsonArray[0].jsonObject["transformResults"]!!
                         .jsonArray[0].jsonObject["timestampValue"]!!.jsonPrimitive.content.let { Instant.parse(it).toEpochMilliseconds() }
@@ -271,9 +311,7 @@ object Community {
                 story
             } catch (e: Throwable) {
                 // Don't leave orphaned photos behind a failed (or abandoned) post.
-                withContext(NonCancellable) {
-                    uploaded.forEach { deleteFile(it.url, tok); deleteFile(it.thumb, tok) }
-                }
+                withContext(NonCancellable) { saved.forEach { deletePhoto(it, tok) } }
                 throw e
             }
         }
@@ -298,11 +336,7 @@ object Community {
             })
             put("currentDocument", buildJsonObject { put("exists", true) })
         }
-        Repo.http.post("${Fb.documents}:commit?key=${Fb.key}") {
-            contentType(ContentType.Application.Json)
-            header("Authorization", "Bearer $tok")
-            setBody(buildJsonObject { put("writes", jsonArrayOf(write)) }.toString())
-        }.ensureOk()
+        commit(listOf(write), tok)
     }
 
     /** Takes a member's likes off everyone else's posts (account deletion). */
@@ -332,11 +366,14 @@ object Community {
         lastFeed = lastFeed?.filterNot { it.id == s.id }
     }
 
-    private suspend fun deletePost(s: Story, tok: String) {
-        s.photos.forEach { deleteFile(it.url, tok); if (it.thumb != it.url) deleteFile(it.thumb, tok) }
+    /** The post first, then its photos: a failure can only leave unseen files, never a post with missing photos. */
+    private suspend fun deletePost(s: Story, tok: String, storedPhotosToo: Boolean = true) {
         Repo.http.delete("${Fb.documents}/stories/${s.id}?key=${Fb.key}") {
             header("Authorization", "Bearer $tok")
         }.ensureOk()
+        s.photos.flatMap { listOf(it.url, it.thumb) }.distinct()
+            .filter { storedPhotosToo || PhotoStore.idOf(it) == null }
+            .forEach { deletePhoto(it, tok) }
     }
 
     /** Creates or replaces a member's public profile. [token] is passed during sign-up, before the session is kept. */
@@ -354,20 +391,31 @@ object Community {
         profiles[p.uid] = p
     }
 
-    /** Uploads a new profile photo (the old one is deleted) and returns its URL. */
-    suspend fun uploadAvatar(photo: PickedPhoto, previous: String): Result<String> = runCatching {
+    /**
+     * Saves a new profile photo and returns its reference. The profile keeps
+     * the old one until [Auth.updateProfile] saves the new one (and drops the old).
+     */
+    suspend fun uploadAvatar(photo: PickedPhoto): Result<String> = runCatching {
         val tok = accountToken()
-        val url = upload("avatars/${Auth.uid}/${now().toEpochMilliseconds()}.jpg", photo.thumb, tok)
-        if (previous.isNotEmpty()) deleteFile(previous, tok)
-        url
+        val uid = Auth.uid!!
+        val ms = now().toEpochMilliseconds()
+        savePhoto(photo.thumb, "$uid-$ms", "avatars/$uid/$ms.jpg", uid, tok)
+    }
+
+    /** Deletes a profile photo nobody points to any more. */
+    internal suspend fun dropPhoto(url: String) {
+        runCatching { deletePhoto(url, accountToken()) }
     }
 
     /** Account deletion: every post, photo, like and the profile go too. */
     internal suspend fun deleteEverythingOf(uid: String, tok: String, avatar: String) {
         runCatching { unlikeEverything(uid, tok) }
+        // Posts first; their photos in Firestore go with the sweep below, many per request.
         runQuery(storiesQuery(where("uid", fsString(uid)), newestFirst = false, limit = 500), tok)
-            .map(::parse).forEach { deletePost(it, tok) }
-        if (avatar.isNotEmpty()) deleteFile(avatar, tok)
+            .map(::parse).forEach { deletePost(it, tok, storedPhotosToo = false) }
+        if (avatar.isNotEmpty()) deletePhoto(avatar, tok)
+        // Every photo they kept, old profile photos and leftovers of failed posts included.
+        deleteStoredPhotosOf(uid, tok)
         Repo.http.delete("${Fb.documents}/users/$uid?key=${Fb.key}") { header("Authorization", "Bearer $tok") }.ensureOk()
         profiles.remove(uid)
         lastFeed = lastFeed?.filterNot { it.uid == uid }

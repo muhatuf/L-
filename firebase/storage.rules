@@ -1,6 +1,8 @@
 rules_version = '2';
-// LH GO photos.
-// Paste into Firebase console > Storage > Rules, then Publish.
+// LH GO photos in Cloud Storage. NOT USED for now: Storage needs the paid
+// Blaze plan, so the app keeps photos in Firestore (see firestore.rules).
+// After upgrading, set PHOTOS_IN_STORAGE = true in Community.kt and paste this
+// into Firebase console > Storage > Rules, then Publish.
 //
 // Each account can only write inside its own folders, JPEG only, with size
 // limits; it can delete its own files (post or account deletion). Files are

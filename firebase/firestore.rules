@@ -1,12 +1,14 @@
 rules_version = '2';
-// LH GO community: stories (photo posts), likes and public profiles.
+// LH GO community: stories (photo posts), their photos, likes and public profiles.
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
 //
-// - Anyone can read published stories (isCurated == true) and profiles.
+// - Anyone can read published stories (isCurated == true), photos and profiles.
 // - Posting needs a real account (email + password), not the anonymous
 //   session the app uses for likes. A post is published straight away.
 // - A like adds or removes exactly the liker's own id, nothing else.
-// - Authors can delete their own posts and profile (account deletion).
+// - Photos are JPEGs kept in `photos` (one per document, at most 900 KiB),
+//   because Cloud Storage needs the paid Blaze plan. Nobody can change one.
+// - Authors can delete their own posts, photos and profile (account deletion).
 // - To hide a story, set isCurated to false (boolean) in the console.
 // - Anyone signed in can file a report; nobody can read reports from the app.
 service cloud.firestore {
@@ -53,6 +55,22 @@ service cloud.firestore {
         && likeChange(resource.data.get('likes', []), request.resource.data.likes);
 
       allow delete: if isOwner(resource.data.get('uid', ''));
+    }
+
+    // Photos of posts and profiles: { uid: owner, data: JPEG bytes }.
+    match /photos/{id} {
+      allow get: if true;
+      // Only a member's own photos, to delete them all with the account.
+      allow list: if isOwner(resource.data.uid);
+      allow create: if hasAccount()
+        && request.resource.data.keys().hasOnly(['uid', 'data'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 900 * 1024;
+      allow update: if false;
+      // Deleting one that is already gone is fine (clean-up after a failed post).
+      allow delete: if signedIn() && (resource == null || resource.data.uid == request.auth.uid);
     }
 
     match /users/{uid} {

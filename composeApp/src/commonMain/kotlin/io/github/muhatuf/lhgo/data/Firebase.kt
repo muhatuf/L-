@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
 
 /**
  * Firebase REST endpoints. A test build can point them at a local Emulator
@@ -52,6 +53,7 @@ internal suspend fun HttpResponse.ensureOk(): HttpResponse {
 internal fun fsString(v: String) = buildJsonObject { put("stringValue", v) }
 internal fun fsInt(v: Long) = buildJsonObject { put("integerValue", v.toString()) }
 internal fun fsBool(v: Boolean) = buildJsonObject { put("booleanValue", v) }
+internal fun fsBytes(v: ByteArray) = buildJsonObject { put("bytesValue", Base64.encode(v)) }
 internal fun fsArray(values: List<JsonElement>) = buildJsonObject {
     put("arrayValue", buildJsonObject { put("values", JsonArray(values)) })
 }
@@ -67,6 +69,8 @@ internal class FsFields(private val f: JsonObject?) {
     fun long(k: String): Long = value(k)?.let { it["integerValue"] ?: it["doubleValue"] }?.jsonPrimitive?.contentOrNull
         ?.toDoubleOrNull()?.toLong() ?: 0L
     fun bool(k: String): Boolean = value(k)?.get("booleanValue")?.jsonPrimitive?.contentOrNull == "true"
+    fun bytes(k: String): ByteArray? = value(k)?.get("bytesValue")?.jsonPrimitive?.contentOrNull
+        ?.let { Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it) }
     /** Epoch milliseconds from either a server timestamp or a plain number (older posts). */
     fun millis(k: String): Long = value(k)?.get("timestampValue")?.jsonPrimitive?.contentOrNull
         ?.let { runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull() } ?: long(k)

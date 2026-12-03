@@ -71,7 +71,13 @@ fun App() {
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx)
             // Our own client, so image and map-tile requests identify the app (OSM requires it).
-            .components { add(KtorNetworkFetcherFactory(httpClient = { io.github.muhatuf.lhgo.platform.createHttpClient() })) }
+            .components {
+                add(KtorNetworkFetcherFactory(httpClient = { io.github.muhatuf.lhgo.platform.createHttpClient() }))
+                // Community photos kept in Firestore ("fs:photos/<id>"), cached on disk like web images.
+                add(io.github.muhatuf.lhgo.ui.stories.StoredPhotoMapper())
+                add(io.github.muhatuf.lhgo.ui.stories.StoredPhotoKeyer())
+                add(io.github.muhatuf.lhgo.ui.stories.StoredPhotoFetcher.Factory())
+            }
             .crossfade(true)
             .build()
     }
