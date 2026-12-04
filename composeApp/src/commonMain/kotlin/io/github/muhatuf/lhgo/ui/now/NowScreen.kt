@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DirectionsBoat
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +68,7 @@ import io.github.muhatuf.lhgo.i18n.weatherLabel
 import io.github.muhatuf.lhgo.platform.rememberShare
 import io.github.muhatuf.lhgo.data.Favorites
 import io.github.muhatuf.lhgo.data.beachOutlook
+import io.github.muhatuf.lhgo.data.outlook
 import io.github.muhatuf.lhgo.ui.components.Bone
 import io.github.muhatuf.lhgo.ui.components.BoneLine
 import io.github.muhatuf.lhgo.ui.components.ErrorState
@@ -96,6 +98,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -108,6 +111,7 @@ fun NowScreen(
     onPlace: (io.github.muhatuf.lhgo.data.GuidePlace) -> Unit,
     onEvening: () -> Unit = {},
     onRainy: () -> Unit = {},
+    onTide: () -> Unit = {},
 ) {
     var data by remember { mutableStateOf<Loaded<Pulse>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -164,7 +168,7 @@ fun NowScreen(
             if (evening || rainy) item { IdeasRow(evening, rainy, onEvening, onRainy) }
             if (favs.isNotEmpty()) item { FavoritesSection(onEvent, onPlace) }
             if (pulse != null) {
-                item { SeaAndSky(pulse, tick) }
+                item { SeaAndSky(pulse, tick, onTide) }
                 pulse.events?.let { ev ->
                     if (ev.today.isNotEmpty()) item { TodayEvents(pulse, onEvent, onAgenda) }
                 }
@@ -353,13 +357,19 @@ private fun BeachCard(p: Pulse) {
 }
 
 @Composable
-private fun SeaAndSky(p: Pulse, tick: Int) {
+private fun SeaAndSky(p: Pulse, tick: Int, onTide: () -> Unit) {
     val fr = LocalFrench.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Tides
-        LCard(Modifier.weight(1f)) {
+        // Tides: a glimpse of the curve; the whole of it one tap away.
+        LCard(Modifier.weight(1f), onClick = onTide) {
             val tide = p.sea?.tide
-            Eyebrow(t("Marée", "Tide"), Icons.Rounded.Waves)
+            val outlook = remember(tide) { tide?.outlook() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Eyebrow(t("Marée", "Tide"), Icons.Rounded.Waves)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, t("Voir les marées", "See the tides"),
+                    Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(8.dp))
             if (tide == null || tide.next.isEmpty()) {
                 Text("—")
@@ -371,6 +381,12 @@ private fun SeaAndSky(p: Pulse, tick: Int) {
                     Text(if (tide.rising) t("Montante", "Rising") else t("Descendante", "Falling"),
                         style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
                         overflow = TextOverflow.Ellipsis)
+                }
+                if (outlook != null && outlook.points.size >= 2) {
+                    val clock = remember(tick) { now() }
+                    Spacer(Modifier.height(8.dp))
+                    TideChart(outlook.points, outlook.turns, outlook.stands, clock - 2.hours, clock + 10.hours, clock,
+                        Modifier.fillMaxWidth().height(40.dp), detailed = false)
                 }
                 Spacer(Modifier.height(6.dp))
                 tide.next.take(2).forEach { e ->
@@ -529,13 +545,15 @@ private fun AirAndFerry(p: Pulse) {
 private fun Footer(p: Pulse) {
     val fr = LocalFrench.current
     val late = p.stale.map { staleSourceLabel(it, fr) }.joinToString()
-    // When the phone fetched the weather itself, say how old everything else is.
-    val rest = parseInstant(p.generatedAt)?.takeIf { p.weatherAt.isNotEmpty() }?.let { dataTime(it, fr) }
+    // When the phone fetched the weather or the sea itself, say how old everything else is.
+    val live = listOfNotNull(t("météo", "weather").takeIf { p.weatherAt.isNotEmpty() },
+        t("mer", "sea").takeIf { p.seaAt.isNotEmpty() }).joinToString(t(" et ", " and "))
+    val rest = parseInstant(p.generatedAt)?.takeIf { live.isNotEmpty() }?.let { dataTime(it, fr) }
     Text(
         t("Sources : Open-Meteo, LiA, Voi, Brittany Ferries, prix-carburants.gouv.fr, Office de Tourisme Le Havre Étretat. Marées calculées, indicatives.",
           "Sources: Open-Meteo, LiA, Voi, Brittany Ferries, prix-carburants.gouv.fr, Le Havre Étretat Tourist Office. Tide times are computed estimates.") +
             (if (late.isNotEmpty()) t(" Données en retard : $late.", " Delayed: $late.") else "") +
-            (rest?.let { t(" Météo en direct ; autres données $it.", " Live weather; everything else $it.") } ?: ""),
+            (rest?.let { t(" ${live.replaceFirstChar { c -> c.uppercase() }} en direct ; autres données $it.", " Live $live; everything else $it.") } ?: ""),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
     )

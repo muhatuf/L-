@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from google.transit import gtfs_realtime_pb2
 
-from .common import LAT, LON, PARIS, http, iso, log, now
+from .common import LAT, LON, http, iso, log, now
 
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
 MARINE = "https://marine-api.open-meteo.com/v1/marine"
@@ -93,17 +93,22 @@ def weather(s) -> dict[str, Any]:
 # Sea & tides
 # --------------------------------------------------------------------------- #
 
-def find_tides(times: list[str], levels: list[float | None]) -> list[dict[str, Any]]:
+# Less than this between two turns is a wiggle of the curve, not a tide (the
+# smallest tides at Le Havre still range over 2.5 m).
+MIN_SWING = 0.5
+
+
+def find_tides(pts: list[tuple[datetime, float]]) -> list[dict[str, Any]]:
     """
-    Turning points of the sea-level curve, refined to the minute with a
-    parabola through each hourly extremum and its two neighbours.
+    Turning points of the sea-level curve (evenly spaced samples), refined to
+    the minute with a parabola through each sampled extremum and its two
+    neighbours. The app does the same in data/Tides.kt when this file is late.
 
     Le Havre has a long high-water stand (the "tenue du plein"), so the curve
     is flat at the top for 2+ hours. That plateau can produce two shallow
-    maxima close together; we keep only the higher of any pair under 4 h apart.
+    maxima close together, with a dip between them; we drop the dip and keep
+    the higher of any pair under 4 h apart.
     """
-    pts = [(datetime.fromisoformat(t).replace(tzinfo=PARIS), v)
-           for t, v in zip(times, levels) if v is not None]
     out: list[dict[str, Any]] = []
     for i in range(1, len(pts) - 1):
         (t0, y0), (t1, y1), (t2, y2) = pts[i - 1], pts[i], pts[i + 1]
@@ -112,11 +117,12 @@ def find_tides(times: list[str], levels: list[float | None]) -> list[dict[str, A
         if not (is_high or is_low):
             continue
         denom = y0 - 2 * y1 + y2
-        offset = 0.5 * (y0 - y2) / denom if denom else 0.0   # in hours, within ±0.5
+        offset = 0.5 * (y0 - y2) / denom if denom else 0.0   # in steps, within ±0.5
         offset = max(-0.5, min(0.5, offset))
         peak = y1 - 0.25 * (y0 - y2) * offset
+        step = (t2 - t1) if offset >= 0 else (t1 - t0)
         out.append({
-            "time": iso(t1 + timedelta(hours=offset)),
+            "time": iso(t1 + step * offset),
             "type": "high" if is_high else "low",
             "height": round(peak, 2),
         })
@@ -129,22 +135,34 @@ def find_tides(times: list[str], levels: list[float | None]) -> list[dict[str, A
                 better = t if (t["height"] > merged[-1]["height"]) == (t["type"] == "high") else merged[-1]
                 merged[-1] = better
                 continue
+        elif merged and abs(t["height"] - merged[-1]["height"]) < MIN_SWING:
+            continue   # a dip on the stand, not a turn: the next high joins the last one
         merged.append(t)
     return merged
 
 
+TIDE_STEP = timedelta(minutes=15)
+
+
 def sea(s) -> dict[str, Any]:
     r = s.get(MARINE, timeout=30, params={
-        "latitude": SEA_LAT, "longitude": SEA_LON, "timezone": "Europe/Paris",
+        "latitude": SEA_LAT, "longitude": SEA_LON, "timezone": "GMT",
         "current": "wave_height,wave_period,sea_surface_temperature",
-        "hourly": "sea_level_height_msl",
+        "minutely_15": "sea_level_height_msl",
         "past_days": 1, "forecast_days": 3,
     })
     r.raise_for_status()
     j = r.json()
     c = j["current"]
-    tides = find_tides(j["hourly"]["time"], j["hourly"]["sea_level_height_msl"])
+    m = j["minutely_15"]
+    # Every time is written with the one offset the answer gives, even across a change of clocks.
+    start = (datetime.fromisoformat(m["time"][0]).replace(tzinfo=timezone.utc)
+             - timedelta(seconds=j.get("utc_offset_seconds", 0)))
+    levels = m["sea_level_height_msl"]
+    tides = find_tides([(start + i * TIDE_STEP, v) for i, v in enumerate(levels) if v is not None])
     t_now = now()
+    # The curve from half a day ago on, for the app to draw the tide and its high-water stand.
+    first = max(0, int((t_now - timedelta(hours=12) - start) / TIDE_STEP))
     upcoming = [t for t in tides if datetime.fromisoformat(t["time"]) >= t_now - timedelta(minutes=30)]
     prev = [t for t in tides if datetime.fromisoformat(t["time"]) < t_now]
     rising = bool(prev and prev[-1]["type"] == "low")
@@ -158,6 +176,7 @@ def sea(s) -> dict[str, Any]:
             # late run still leaves it the next tides to show.
             "next": upcoming[:12],
             "approx": True,   # model-derived, not SHOM official tables
+            "curve": {"start": iso(start + first * TIDE_STEP), "step": 15, "levels": levels[first:]},
         },
     }
 

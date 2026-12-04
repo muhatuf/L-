@@ -99,15 +99,21 @@ object Repo {
      * The city pulse as it is true right now: the weather fetched live when the
      * published copy is late, today's events worked out again when the file is
      * from another day, and nothing that has already happened (see Fresh.kt).
-     * Screens that show no weather pass [liveWeather] = false.
+     * The sea and the tides are fetched the same way. Screens that show
+     * neither pass [live] = false.
      */
-    suspend fun pulse(force: Boolean = false, liveWeather: Boolean = true): Loaded<Pulse> {
+    suspend fun pulse(force: Boolean = false, live: Boolean = true): Loaded<Pulse> {
         val raw = cached("pulse.json", 10.minutes, force, Pulse.serializer())
         var p = raw.value
         val t = now()
-        if (liveWeather && !p.weatherFresh(t)) {
+        if (live && !p.weatherFresh(t)) {
             LiveWeather.get(force)?.let { (at, w) ->
                 p = p.copy(weather = w, stale = p.stale - "weather", weatherAt = at.toString())
+            }
+        }
+        if (live && !p.seaFresh(t)) {
+            LiveSea.get(force)?.let { (at, s) ->
+                p = p.copy(sea = s, stale = p.stale - "sea", seaAt = at.toString())
             }
         }
         val day = t.toLocalDateTime(PARIS).date

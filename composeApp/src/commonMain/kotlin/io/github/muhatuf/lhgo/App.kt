@@ -57,6 +57,7 @@ private sealed interface Detail {
     data class PlacePage(val place: GuidePlace) : Detail
     data object Evening : Detail
     data object Rainy : Detail
+    data object Tides : Detail
     data class MapPage(val layer: String) : Detail
     data object Escale : Detail
     data object Compose : Detail
@@ -128,6 +129,7 @@ fun App() {
                         onPlace = { push(Detail.PlacePage(it)) })
                     Detail.Rainy -> io.github.muhatuf.lhgo.ui.now.RainyScreen(padding, ::pop,
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
+                    Detail.Tides -> io.github.muhatuf.lhgo.ui.now.TideScreen(padding, ::pop)
                     Detail.Escale -> EscaleScreen(padding, ::pop,
                         onTrail = { push(Detail.TrailPage(it)) }, onEvent = { push(Detail.EventPage(it)) })
                     Detail.Compose -> io.github.muhatuf.lhgo.ui.stories.ComposeScreen(padding, ::pop, onPosted = ::pop)
@@ -140,7 +142,8 @@ fun App() {
                             onAgenda = { exploreTab = 0; tab = Tab.EXPLORE },
                             onPlace = { push(Detail.PlacePage(it)) },
                             onEvening = { push(Detail.Evening) },
-                            onRainy = { push(Detail.Rainy) })
+                            onRainy = { push(Detail.Rainy) },
+                            onTide = { push(Detail.Tides) })
                         Tab.MOVE -> MoveScreen(padding, onMap = { push(Detail.MapPage("transit")) })
                         Tab.EXPLORE -> ExploreScreen(padding, exploreTab, onTab = { exploreTab = it },
                             onEvent = { push(Detail.EventPage(it)) },

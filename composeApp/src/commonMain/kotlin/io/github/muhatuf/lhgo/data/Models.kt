@@ -24,6 +24,8 @@ data class Pulse(
     val ferries: List<Sailing> = emptyList(),
     /** Set by the app, never published: when the weather was fetched live because this file was late. */
     @Transient val weatherAt: String = "",
+    /** The same for the sea and the tides. */
+    @Transient val seaAt: String = "",
 )
 
 @Serializable
@@ -85,6 +87,8 @@ data class Tide(
     val rising: Boolean = false,
     val next: List<TideEvent> = emptyList(),
     val approx: Boolean = true,
+    /** The sea level for the next days, to draw the tide and its high-water stands (see Tides.kt). */
+    val curve: TideCurve? = null,
 )
 
 @Serializable

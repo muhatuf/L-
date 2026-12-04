@@ -107,7 +107,7 @@ fun MoveScreen(contentPadding: PaddingValues, onMap: () -> Unit = {}) {
 
     LaunchedEffect(Unit) {
         runCatching { network = Repo.network().value }
-        runCatching { pulse = Repo.pulse(liveWeather = false).value }   // ferries only, no weather
+        runCatching { pulse = Repo.pulse(live = false).value }   // ferries only, no weather or sea
         runCatching { places = Repo.places().value }
     }
 

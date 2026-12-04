@@ -17,7 +17,7 @@ LH GO rassemble tout ce qu'il faut savoir sur la ville, avec de vraies données 
 
 MAINTENANT
 • La météo heure par heure, la température de la mer et les vagues
-• Les marées du jour et le coucher de soleil sur la plage
+• Les marées et leur courbe, avec la fameuse tenue du plein, et le coucher de soleil sur la plage
 • L'Indice Plage : une note sur 10 pour savoir s'il faut y aller — à partager
 • Ce qui se passe aujourd'hui, la qualité de l'air, le prochain ferry
 
@@ -49,7 +49,7 @@ Le Havre at a glance.
 
 LH GO brings together everything worth knowing about the city, from real data refreshed every hour — and buses and trams in real time.
 
-NOW — hourly weather, sea temperature and waves, today's tides, sunset over the beach, the shareable Beach Index, what's on today, air quality, the next ferry.
+NOW — hourly weather, sea temperature and waves, the tides and their curve with Le Havre's long high-water stand, sunset over the beach, the shareable Beach Index, what's on today, air quality, the next ferry.
 
 MOVE — live LiA departures around you, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
 

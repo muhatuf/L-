@@ -9,6 +9,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -27,6 +28,16 @@ fun Pulse.weatherFresh(now: Instant): Boolean {
     if ("weather" in stale || weather == null) return false
     val at = parseInstant(generatedAt) ?: return false
     return now - at <= WEATHER_MAX_AGE
+}
+
+/** How old the published sea may be (waves, water temperature) before the phone fetches its own. */
+val SEA_MAX_AGE = 3.hours
+
+/** True when the published sea is recent enough and carries the tide curve. */
+fun Pulse.seaFresh(now: Instant): Boolean {
+    if ("sea" in stale || sea?.tide?.curve == null) return false
+    val at = parseInstant(generatedAt) ?: return false
+    return now - at <= SEA_MAX_AGE
 }
 
 /** The day the data job made this pulse, in Le Havre. */
