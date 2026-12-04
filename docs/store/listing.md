@@ -23,6 +23,7 @@ MAINTENANT
 
 BOUGER
 • Les prochains passages LiA autour de vous, corrigés en temps réel
+• La carte en direct : bus et trams qui roulent, arrêts, lieux à voir
 • Les vélos et trottinettes Voi à proximité
 • Le carburant le moins cher, les parkings, les bornes de recharge
 • Les traversées Le Havre ⇄ Portsmouth
@@ -41,7 +42,7 @@ PRATIQUE
 
 Sans compte, sans publicité, sans pistage. En français et en anglais.
 
-LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA. Données ouvertes : LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme Le Havre Étretat.
+LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA. Données ouvertes : LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme Le Havre Étretat. Cartes © contributeurs OpenStreetMap, via OpenFreeMap.
 
 ## Full description — EN
 
@@ -51,7 +52,7 @@ LH GO brings together everything worth knowing about the city, from real data re
 
 NOW — hourly weather, sea temperature and waves, the tides and their curve with Le Havre's long high-water stand, sunset over the beach, the shareable Beach Index, what's on today, air quality, the next ferry.
 
-MOVE — live LiA departures around you, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
+MOVE — live LiA departures around you, a live map of buses, trams, stops and places, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
 
 GO OUT — the full agenda, the official heritage trails including Perret's UNESCO-listed centre, and Port of Call mode for cruise passengers.
 

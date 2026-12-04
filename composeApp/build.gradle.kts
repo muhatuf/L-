@@ -95,6 +95,7 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
+            implementation(libs.maplibre.compose)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)

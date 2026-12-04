@@ -128,6 +128,7 @@ object Repo {
     suspend fun guide() = cached("guide.json", 12.hours, false, Guide.serializer())
     suspend fun network() = cached("transit/network.json", 12.hours, false, Network.serializer())
     suspend fun ferries() = cached("ferries.json", 6.hours, false, Ferries.serializer())
+    suspend fun settings() = cached("app.json", 12.hours, false, AppSettings.serializer())
 
     suspend fun stopDepartures(stopId: String): StopDepartures? =
         runCatching { cached("transit/stops/$stopId.json", 30.minutes, false, StopDepartures.serializer()).value }

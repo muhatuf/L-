@@ -38,6 +38,15 @@ Open data from LiA / Le Havre Seine Métropole (ODbL), the City of Le Havre
 prix-carburants (Licence Ouverte) and the Le Havre Étretat tourist office.
 LH GO is independent and not affiliated with any of them.
 
+## Maps
+
+Map data © OpenStreetMap contributors (ODbL), vector tiles and styles from
+[OpenFreeMap](https://openfreemap.org) (OpenMapTiles schema), drawn by
+MapLibre Native through [maplibre-compose](https://github.com/maplibre/maplibre-compose)
+(both BSD). No key, no account. The style URL is read from `app.json` on the
+data branch (written by `pipeline/build.py`), so another MapLibre style can be
+swapped in without an app update.
+
 ## Typeface
 
 Titles and big numbers use Big Shoulders Display and Big Shoulders Stencil

@@ -4,6 +4,12 @@ options:
   bundleIdPrefix: io.github.muhatuf
   deploymentTarget:
     iOS: "15.0"
+# The map engine the shared Kotlin map code (maplibre-compose) drives. Keep
+# the version in step with what maplibre-compose was built against.
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 6.17.1
 settings:
   base:
     MARKETING_VERSION: "2.0.0"
@@ -15,6 +21,9 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+    dependencies:
+      - package: MapLibre
+        product: MapLibre
     info:
       path: Info.plist
       properties:

@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -29,9 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +61,9 @@ import io.github.muhatuf.lhgo.util.distanceM
 import io.github.muhatuf.lhgo.util.formatDistance
 import io.github.muhatuf.lhgo.util.walkMinutes
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.rememberCameraState
 
 private class Layer(val key: String, val icon: ImageVector, val fr: String, val en: String)
 
@@ -75,8 +76,10 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
     val fr = LocalFrench.current
     val uri = LocalUriHandler.current
     val loc = rememberLocationState()
-    var center by remember { mutableStateOf(loc.position ?: CITY_CENTRE) }
-    var zoom by remember { mutableDoubleStateOf(15.5) }
+    val scope = rememberCoroutineScope()
+    val camera = rememberCameraState(CameraPosition(target = (loc.position ?: CITY_CENTRE).position(), zoom = STREET_ZOOM))
+    // Asked for "my location" before there was a fix: go there once it comes.
+    var goToMe by remember { mutableStateOf(false) }
     var layer by remember { mutableStateOf(initialLayer) }
     var selected by remember { mutableStateOf<String?>(null) }
 
@@ -92,12 +95,20 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
         if (layer != "transit") return@LaunchedEffect
         while (true) { vehicles = Repo.vehicles(); delay(15_000) }
     }
+    fun zoomTo(zoom: Double, at: LatLon? = null) = scope.launch {
+        val now = camera.position
+        camera.animateTo(now.copy(target = at?.position() ?: now.target, zoom = zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)))
+    }
+    LaunchedEffect(loc.position, goToMe) {
+        val p = loc.position
+        if (goToMe && p != null) { goToMe = false; zoomTo(maxOf(camera.position.zoom, 16.0), p) }
+    }
 
     val routes = network?.routes.orEmpty().associateBy { it.id }
     val markers: List<MapMarker> = when (layer) {
         "transit" -> buildList {
-            // Stops only when zoomed in enough to be useful; vehicles always.
-            if (zoom >= 15.5) network?.stops?.forEach { add(MapMarker("s:${it.id}", it.lat, it.lon, Color(0xFF5B6470))) }
+            // Stops show once zoomed in enough to be useful; vehicles always.
+            network?.stops?.forEach { add(MapMarker("s:${it.id}", it.lat, it.lon, Color(0xFF5B6470), minor = true)) }
             vehicles.forEach { v ->
                 val r = routes[v.routeId]
                 add(MapMarker("v:${v.label}:${v.tripId}", v.lat, v.lon, hexColor(r?.color ?: "0B3C5D"),
@@ -118,19 +129,19 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
-            TileMap(
-                center = center, zoom = zoom,
-                onMove = { c, z -> center = c; zoom = z },
+            CityMap(
+                camera = camera,
                 markers = markers, me = loc.position, selected = selected,
                 onMarker = { selected = it },
                 modifier = Modifier.fillMaxSize(),
+                bottomInset = bottom.calculateBottomPadding(),
             )
             Column(Modifier.align(Alignment.TopEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalIconButton(onClick = { zoom = (zoom + 1).coerceAtMost(MAX_ZOOM) }) { Icon(Icons.Rounded.Add, t("Zoomer", "Zoom in")) }
-                FilledTonalIconButton(onClick = { zoom = (zoom - 1).coerceAtLeast(MIN_ZOOM) }) { Icon(Icons.Rounded.Remove, t("Dézoomer", "Zoom out")) }
+                FilledTonalIconButton(onClick = { zoomTo(camera.position.zoom + 1) }) { Icon(Icons.Rounded.Add, t("Zoomer", "Zoom in")) }
+                FilledTonalIconButton(onClick = { zoomTo(camera.position.zoom - 1) }) { Icon(Icons.Rounded.Remove, t("Dézoomer", "Zoom out")) }
                 FilledTonalIconButton(onClick = {
                     val p = loc.position
-                    if (p != null) { center = p; zoom = 16.0 } else loc.request()
+                    if (p != null) zoomTo(maxOf(camera.position.zoom, 16.0), p) else { goToMe = true; loc.request() }
                 }) { Icon(Icons.Rounded.MyLocation, t("Ma position", "My location")) }
             }
             if (layer == "transit") {

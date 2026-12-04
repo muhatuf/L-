@@ -81,6 +81,21 @@ def run_pulse(out: str) -> list[str]:
     return ["pulse.json"]
 
 
+# Switches the app reads from app.json, so they can change without an app
+# update. The map style: OpenFreeMap today (free, no key); if it ever stops,
+# put any other MapLibre style URL here and the app follows on its next start.
+APP_SETTINGS = {
+    "map_style": {
+        "light": "https://tiles.openfreemap.org/styles/positron",
+        "dark": "https://tiles.openfreemap.org/styles/dark",
+    },
+}
+
+
+def write_app_settings(out: str) -> None:
+    write_json(os.path.join(out, "app.json"), {"generated_at": iso(now()), **APP_SETTINGS}, compact=False)
+
+
 def write_manifest(out: str, rebuilt: set[str]) -> None:
     """
     Sizes and times of every published file. `built_at` is when the file was
@@ -122,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         rebuilt.update(run_events(a.out))
     if a.all or a.pulse:
         rebuilt.update(run_pulse(a.out))
+    write_app_settings(a.out)
     write_manifest(a.out, rebuilt)
     return 0
 

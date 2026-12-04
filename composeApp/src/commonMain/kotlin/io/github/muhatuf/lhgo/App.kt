@@ -71,7 +71,7 @@ fun App() {
     var french by remember { mutableStateOf(LangPrefs.load()) }
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx)
-            // Our own client, so image and map-tile requests identify the app (OSM requires it).
+            // Our own client, so image requests identify the app.
             .components {
                 add(KtorNetworkFetcherFactory(httpClient = { io.github.muhatuf.lhgo.platform.createHttpClient() }))
                 // Community photos kept in Firestore ("fs:photos/<id>"), cached on disk like web images.

@@ -260,3 +260,19 @@ data class StopDepartures(
     val tz: String = "Europe/Paris",
     val days: Map<String, List<JsonArray>> = emptyMap(),
 )
+
+/**
+ * app.json: switches the data job can flip without an app update. Today only
+ * the map style: OpenFreeMap may stop one day, and any MapLibre style URL
+ * (another provider, or tiles hosted by us) can then be put here.
+ */
+@Serializable
+data class AppSettings(@SerialName("map_style") val mapStyle: MapStyles = MapStyles())
+
+@Serializable
+data class MapStyles(val light: String = LIGHT, val dark: String = DARK) {
+    companion object {
+        const val LIGHT = "https://tiles.openfreemap.org/styles/positron"
+        const val DARK = "https://tiles.openfreemap.org/styles/dark"
+    }
+}
