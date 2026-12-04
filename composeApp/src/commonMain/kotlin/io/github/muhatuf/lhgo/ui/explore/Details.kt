@@ -1,11 +1,31 @@
 package io.github.muhatuf.lhgo.ui.explore
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import io.github.muhatuf.lhgo.data.TrailProgress
+import io.github.muhatuf.lhgo.data.stopKey
+import io.github.muhatuf.lhgo.data.ticked
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.rounded.EventAvailable
+import io.github.muhatuf.lhgo.data.calendarEntry
+import io.github.muhatuf.lhgo.platform.calendarSupported
+import io.github.muhatuf.lhgo.platform.rememberAddToCalendar
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Spacer
@@ -177,6 +197,17 @@ fun EventDetail(e: Event, bottomPadding: PaddingValues, onBack: () -> Unit) {
                     Text(t("Réserver", "Book tickets"))
                 }
             }
+            val entry = remember(e) { if (calendarSupported) calendarEntry(e, today()) else null }
+            if (entry != null) {
+                val addToCalendar = rememberAddToCalendar()
+                var noCalendar by remember(e) { mutableStateOf(false) }
+                OutlinedButton(onClick = { noCalendar = !addToCalendar(entry) }, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.EventAvailable, null); Spacer(Modifier.width(8.dp))
+                    Text(t("Ajouter à mon agenda", "Add to my calendar"))
+                }
+                if (noCalendar) Text(t("Aucune application d'agenda sur ce téléphone.", "No calendar app on this phone."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             if (e.url.isNotBlank()) {
                 OutlinedButton(onClick = { uri.openUri(e.url) }, Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, null); Spacer(Modifier.width(8.dp))
@@ -195,14 +226,24 @@ fun trailStops(places: Places, trail: Trail): List<Place> =
 @Composable
 fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) {
     val uri = LocalUriHandler.current
-    val here = rememberLocationState().position ?: CITY_CENTRE
+    val share = rememberShare()
+    val fr = LocalFrench.current
+    val location = rememberLocationState()
+    val here = location.position ?: CITY_CENTRE
     var places by remember { mutableStateOf<Places?>(null) }
+    var finished by remember { mutableStateOf(false) }       // the badge dialog
+    var restarting by remember { mutableStateOf(false) }     // "walk it again?"
     LaunchedEffect(Unit) { runCatching { places = Repo.places().value } }
     Column(Modifier.fillMaxSize()) {
         BackBar(trail.name, onBack)
         val p = places
         if (p == null) { Loading(); return@Column }
         val stops = trailStops(p, trail)
+        val keys = remember(stops) { stops.map(::stopKey) }
+        val visited = TrailProgress.visited(trail.num)
+        val done = ticked(keys, visited)
+        val badge = TrailProgress.badge(trail.num)
+        val colour = if (trail.num == 1) Escale else Manche
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPadding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -214,6 +255,34 @@ fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) 
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     if (trail.detail.isNotBlank()) Text(trail.detail, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    if (stops.isNotEmpty()) {
+                        // The game: tick each stop off on the way; the trail's badge waits at the end.
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TrailBadge(trail.num, earned = badge != null, size = 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (badge != null) t("Badge obtenu le ${shortDate(badge, true)}", "Badge earned on ${shortDate(badge, false)}")
+                                    else t("$done / ${stops.size} étapes visitées", "$done / ${stops.size} stops visited"),
+                                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                LinearProgressIndicator(
+                                    progress = { done / stops.size.toFloat() },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    color = if (done == stops.size) Good else colour,
+                                    trackColor = MaterialTheme.colorScheme.surface.copy(alpha = .6f),
+                                    drawStopIndicator = {},
+                                )
+                            }
+                        }
+                        if (badge == null) Text(
+                            t("Cochez chaque étape une fois sur place : le badge du circuit vous attend au bout.",
+                              "Tick each stop off once you're there: the trail's badge awaits at the end."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                     stops.firstOrNull()?.let { first ->
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = { uri.openUri(directionsUrl(first.lat, first.lon)) }) {
@@ -225,27 +294,95 @@ fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) 
                 }
             }
             items(stops, key = { it.id }) { s ->
-                LCard(onClick = { uri.openUri(directionsUrl(s.lat, s.lon)) }) {
+                val key = stopKey(s)
+                val on = key in visited
+                // Within 60 m of a stop not yet ticked: say so, it's the moment to tick it.
+                val there = !on && location.position?.let { distanceM(it, s.lat, s.lon) <= 60.0 } == true
+                LCard(onClick = { uri.openUri(directionsUrl(s.lat, s.lon)) },
+                    color = if (there) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(32.dp).clip(CircleShape).background(if (trail.num == 1) Escale else Manche),
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(if (on) Good else colour),
                             contentAlignment = Alignment.Center) {
-                            Text(s.extra?.get("step")?.toString()?.trim('"') ?: "•", color = Color.White, fontWeight = FontWeight.Bold)
+                            if (on) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color.White)
+                            else Text(s.extra?.get("step")?.toString()?.trim('"') ?: "•", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.name, style = MaterialTheme.typography.titleSmall)
-                            Text(formatDistance(distanceM(here, s.lat, s.lon)), style = MaterialTheme.typography.bodySmall,
+                            if (there) Text(t("Vous y êtes ! Cochez l'étape", "You're here! Tick it off"),
+                                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            else Text(formatDistance(distanceM(here, s.lat, s.lon)), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Rounded.Directions, null, tint = MaterialTheme.colorScheme.secondary)
+                        IconToggleButton(checked = on, onCheckedChange = { v ->
+                            if (TrailProgress.tick(trail.num, key, v, keys)) finished = true
+                        }) {
+                            Icon(
+                                if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                if (on) t("Étape visitée : ${s.name}", "Visited: ${s.name}") else t("Cocher l'étape : ${s.name}", "Tick off: ${s.name}"),
+                                tint = if (on) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
+            }
+            if (visited.isNotEmpty()) item {
+                TextButton(onClick = { restarting = true }) { Text(t("Recommencer le circuit", "Walk it again")) }
             }
             item {
                 Text(t("Source : Ville du Havre, open data.", "Source: City of Le Havre open data."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (finished) {
+            val km = "${(trail.lengthM / 100) / 10.0} km"
+            val text = if (fr) "🏅 J'ai terminé le circuit « ${trail.name} » au Havre : ${stops.size} étapes, $km. Avec LH GO."
+                else "🏅 I finished the “${trail.name}” trail in Le Havre: ${stops.size} stops, $km. With LH GO."
+            AlertDialog(
+                onDismissRequest = { finished = false },
+                icon = { TrailBadge(trail.num, earned = true, size = 72.dp) },
+                title = { Text(t("Circuit terminé !", "Trail complete!"), textAlign = TextAlign.Center) },
+                text = {
+                    Text(t("Vous avez visité les ${stops.size} étapes de « ${trail.name} ». Son badge est à vous.",
+                           "You've visited all ${stops.size} stops of “${trail.name}”. Its badge is yours."),
+                        textAlign = TextAlign.Center)
+                },
+                confirmButton = { TextButton(onClick = { finished = false }) { Text(t("Super !", "Great!")) } },
+                dismissButton = {
+                    TextButton(onClick = { share(text) }) {
+                        Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text(t("Partager", "Share"))
+                    }
+                },
+            )
+        }
+        if (restarting) AlertDialog(
+            onDismissRequest = { restarting = false },
+            title = { Text(t("Recommencer le circuit ?", "Walk it again?")) },
+            text = {
+                Text(if (badge != null) t("Les étapes cochées repartent de zéro. Votre badge reste.", "Your ticks start again from zero. Your badge stays.")
+                     else t("Les étapes cochées repartent de zéro.", "Your ticks start again from zero."))
+            },
+            confirmButton = { TextButton(onClick = { TrailProgress.restart(trail.num); restarting = false }) { Text(t("Recommencer", "Start again")) } },
+            dismissButton = { TextButton(onClick = { restarting = false }) { Text(t("Annuler", "Cancel")) } },
+        )
+    }
+}
+
+/** A trail's badge: a gold medal with the trail's number once earned, a grey one before. */
+@Composable
+fun TrailBadge(num: Int, earned: Boolean, size: Dp = 40.dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(if (earned) Brush.linearGradient(listOf(Color(0xFFFFE08A), Color(0xFFE0A100), Color(0xFFB37F00)))
+                else SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh))
+            .border((size.value / 16).dp, if (earned) Color(0xFFFFF1C2) else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("$num", color = if (earned) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.42f).sp)
     }
 }
 

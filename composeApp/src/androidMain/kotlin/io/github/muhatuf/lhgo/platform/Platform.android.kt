@@ -9,6 +9,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Canvas
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,6 +21,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.provider.CalendarContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -29,7 +31,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -41,6 +46,11 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import io.github.muhatuf.lhgo.data.CalendarEntry
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 
 object AndroidApp {
     lateinit var context: Context
@@ -133,6 +143,57 @@ actual fun rememberShare(): (String) -> Unit {
         }
     }
 }
+
+@Composable
+actual fun rememberShareImage(): (ByteArray, String) -> Unit {
+    val ctx = LocalContext.current
+    return remember(ctx) {
+        { png: ByteArray, text: String ->
+            // A file in the cache, handed out through the FileProvider declared in the manifest.
+            val file = File(File(ctx.cacheDir, "shared").apply { mkdirs() }, "lhgo.png").apply { writeBytes(png) }
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, text)
+                clipData = ClipData.newRawUri(null, uri)   // the preview in the share sheet
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ctx.startActivity(Intent.createChooser(send, null))
+        }
+    }
+}
+
+actual val calendarSupported: Boolean = true
+
+/** The calendar app's "new event" screen, filled in. Needs no calendar permission. */
+@Composable
+actual fun rememberAddToCalendar(): (CalendarEntry) -> Boolean {
+    val ctx = LocalContext.current
+    return remember(ctx) {
+        { e: CalendarEntry ->
+            val i = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.Events.TITLE, e.title)
+                .putExtra(CalendarContract.Events.EVENT_LOCATION, e.location)
+                .putExtra(CalendarContract.Events.DESCRIPTION, e.notes)
+            val start = e.start; val end = e.end; val first = e.firstDay; val last = e.lastDay
+            if (start != null && end != null) {
+                i.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.toEpochMilliseconds())
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end.toEpochMilliseconds())
+            } else if (first != null && last != null) {
+                // All-day events run from midnight UTC to midnight UTC after the last day.
+                i.putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, first.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds())
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,
+                        last.plus(1, DateTimeUnit.DAY).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds())
+            }
+            runCatching { ctx.startActivity(i) }.isSuccess
+        }
+    }
+}
+
+actual fun ImageBitmap.encodePng(): ByteArray =
+    ByteArrayOutputStream().use { out -> asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out); out.toByteArray() }
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)

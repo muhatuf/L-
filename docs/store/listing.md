@@ -17,8 +17,10 @@ LH GO rassemble tout ce qu'il faut savoir sur la ville, avec de vraies données 
 
 MAINTENANT
 • La météo heure par heure, la température de la mer et les vagues
+• La pluie des deux prochaines heures, quart d'heure par quart d'heure, et une alerte quand elle arrive
 • Les marées et leur courbe, avec la fameuse tenue du plein, et le coucher de soleil sur la plage
-• L'Indice Plage : une note sur 10 pour savoir s'il faut y aller — à partager
+• L'Indice Plage : une note sur 10 pour savoir s'il faut y aller — à partager en image
+• La photo du jour des Havrais
 • Ce qui se passe aujourd'hui, la qualité de l'air, le prochain ferry
 
 BOUGER
@@ -29,8 +31,8 @@ BOUGER
 • Les traversées Le Havre ⇄ Portsmouth
 
 SORTIR
-• L'agenda complet : concerts, expos, spectacles, festivals, brocantes
-• Les circuits officiels du patrimoine, dont le centre Perret classé à l'UNESCO
+• L'agenda complet : concerts, expos, spectacles, festivals, brocantes — à ajouter à votre agenda en un geste
+• Les circuits officiels du patrimoine, dont le centre Perret classé à l'UNESCO : cochez les étapes, gagnez le badge de chaque circuit
 • Le Mode Escale pour les croisiéristes : un programme selon l'heure du retour à bord
 
 HAVRAIS
@@ -50,11 +52,11 @@ Le Havre at a glance.
 
 LH GO brings together everything worth knowing about the city, from real data refreshed every hour — and buses and trams in real time.
 
-NOW — hourly weather, sea temperature and waves, the tides and their curve with Le Havre's long high-water stand, sunset over the beach, the shareable Beach Index, what's on today, air quality, the next ferry.
+NOW — hourly weather, rain over the next two hours with an alert when it's coming, sea temperature and waves, the tides and their curve with Le Havre's long high-water stand, sunset over the beach, the Beach Index as a picture to share, the locals' photo of the day, what's on today, air quality, the next ferry.
 
 MOVE — live LiA departures around you, a live map of buses, trams, stops and places, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
 
-GO OUT — the full agenda, the official heritage trails including Perret's UNESCO-listed centre, and Port of Call mode for cruise passengers.
+GO OUT — the full agenda, with any event one tap from your calendar; the official heritage trails including Perret's UNESCO-listed centre, where you tick off the stops and earn each trail's badge; and Port of Call mode for cruise passengers.
 
 LOCALS — stories and photos from people who live here, with one-tap reporting.
 

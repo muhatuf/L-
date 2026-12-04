@@ -45,6 +45,20 @@ expect fun rememberLocationState(): LocationState
 @Composable
 expect fun rememberShare(): (String) -> Unit
 
+/** Shares a PNG picture, with [text] alongside for the apps that take both. */
+@Composable
+expect fun rememberShareImage(): (png: ByteArray, text: String) -> Unit
+
+/** Whether this phone can open its calendar with an event filled in (iPhone: iOS 17 and later). */
+expect val calendarSupported: Boolean
+
+/** Opens the phone's calendar with the entry filled in, for the person to save; false if nothing can. */
+@Composable
+expect fun rememberAddToCalendar(): (io.github.muhatuf.lhgo.data.CalendarEntry) -> Boolean
+
+/** The picture as PNG bytes. */
+expect fun androidx.compose.ui.graphics.ImageBitmap.encodePng(): ByteArray
+
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 

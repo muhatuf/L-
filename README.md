@@ -1,8 +1,10 @@
 # LH GO — Le Havre, en direct
 
-The live pulse of Le Havre in one app: real-time buses and trams, weather,
-sea and tides, the beach index, events, heritage walks, fuel prices and the
-essentials around you. Android and iOS from one Kotlin codebase.
+The live pulse of Le Havre in one app: real-time buses and trams, weather
+and the rain of the next two hours, sea and tides, the shareable beach index,
+events you can add to your calendar, heritage walks with a badge for each,
+the locals' photo of the day, fuel prices and the essentials around you.
+Android and iOS from one Kotlin codebase.
 
 See [`docs/VISION.md`](docs/VISION.md) for the product and
 [`docs/PUBLISHING.md`](docs/PUBLISHING.md) to ship it.
@@ -44,6 +46,11 @@ Firestore, as Cloud Storage needs a paid plan). Posts go live at once, so:
 - every post and profile can be reported, and any author hidden; three
   reports from different people take a post off the feed until reviewed
   (see PUBLISHING.md, "Moderation").
+
+The home screen shows the locals' photo of the day (the most-liked photo of
+the last 24 hours, else of the week). It reuses the feed when it is fresh and
+otherwise reads only the 20 newest posts, at most every half hour: Firestore's
+free plan allows 50,000 document reads a day.
 
 Privacy policy: [`docs/site/privacy.html`](docs/site/privacy.html). Rule
 tests run against the local emulators:

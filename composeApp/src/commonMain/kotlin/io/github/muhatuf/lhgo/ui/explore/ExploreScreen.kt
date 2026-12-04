@@ -58,6 +58,9 @@ import io.github.muhatuf.lhgo.ui.components.IconDot
 import io.github.muhatuf.lhgo.ui.components.LCard
 import io.github.muhatuf.lhgo.ui.components.Loading
 import io.github.muhatuf.lhgo.ui.components.Pill
+import io.github.muhatuf.lhgo.data.TrailProgress
+import io.github.muhatuf.lhgo.data.stopKey
+import io.github.muhatuf.lhgo.data.ticked
 import io.github.muhatuf.lhgo.ui.theme.Escale
 import io.github.muhatuf.lhgo.ui.theme.Good
 import io.github.muhatuf.lhgo.ui.theme.Manche
@@ -238,8 +241,26 @@ private fun Walks(padding: PaddingValues, onTrail: (Trail) -> Unit, onEscale: ()
                            "Official City of Le Havre routes, including Auguste Perret's UNESCO-listed rebuilt centre."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                item {
+                    // The game: one badge per trail, earned by ticking off all its stops.
+                    val earned = p.trails.count { TrailProgress.badge(it.num) != null }
+                    LCard {
+                        Text(t("Vos badges : $earned / ${p.trails.size}", "Your badges: $earned / ${p.trails.size}"),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(t("Cochez les étapes pendant la balade : chaque circuit terminé vous donne son badge.",
+                               "Tick off the stops as you walk: each trail you finish earns its badge."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            p.trails.forEach { TrailBadge(it.num, earned = TrailProgress.badge(it.num) != null, size = 36.dp) }
+                        }
+                    }
+                }
                 items(p.trails, key = { it.num }) { trail ->
-                    val stops = p.places.count { it.cat == "heritage" && it.extra?.get("trail")?.toString() == trail.num.toString() }
+                    val keys = remember(p, trail) { trailStops(p, trail).map(::stopKey) }
+                    val stops = keys.size
+                    val done = ticked(keys, TrailProgress.visited(trail.num))
+                    val badge = TrailProgress.badge(trail.num) != null
                     LCard(onClick = { onTrail(trail) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconDot(if (trail.num == 1) Icons.Rounded.Museum else Icons.AutoMirrored.Rounded.DirectionsWalk,
@@ -258,6 +279,8 @@ private fun Walks(padding: PaddingValues, onTrail: (Trail) -> Unit, onEscale: ()
                                 if (trail.detail.isNotBlank()) Text(trail.detail, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            if (badge) TrailBadge(trail.num, earned = true, size = 30.dp)
+                            else if (done > 0) Pill("$done/$stops", Good.copy(alpha = .15f), Good)
                         }
                     }
                 }

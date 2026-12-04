@@ -22,8 +22,9 @@ fun distanceM(a: LatLon, lat: Double, lon: Double): Double {
 private const val PI180 = kotlin.math.PI / 180
 
 fun formatDistance(m: Double): String = when {
-    m < 1000 -> "${(m / 10).roundToInt() * 10} m"
-    m < 10_000 -> {
+    // 995 m would round to "1000 m": from there on, kilometres.
+    m < 995 -> "${(m / 10).roundToInt() * 10} m"
+    m < 9_950 -> {
         val tenths = (m / 100).roundToInt()
         "${tenths / 10},${tenths % 10} km"
     }

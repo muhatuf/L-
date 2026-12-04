@@ -26,6 +26,9 @@ targets:
     dependencies:
       - package: MapLibre
         product: MapLibre
+      # Apple's "new event" sheet, for "Add to my calendar".
+      - sdk: EventKit.framework
+      - sdk: EventKitUI.framework
     info:
       path: Info.plist
       properties:
@@ -40,6 +43,8 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSLocationWhenInUseUsageDescription: "LH GO utilise votre position pour afficher les arrêts, défibrillateurs et services les plus proches de vous. / LH GO uses your location to show the nearest stops, defibrillators and services."
         NSPhotoLibraryUsageDescription: "Pour joindre une photo à votre histoire. / To attach a photo to your story."
+        NSCalendarsWriteOnlyAccessUsageDescription: "Pour ajouter à votre agenda l'événement que vous choisissez. / To add the event you pick to your calendar."
+        NSCalendarsUsageDescription: "Pour ajouter à votre agenda l'événement que vous choisissez. / To add the event you pick to your calendar."
         LSApplicationQueriesSchemes: [tel, maps]
     settings:
       base:

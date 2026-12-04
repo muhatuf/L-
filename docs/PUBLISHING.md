@@ -26,7 +26,8 @@ everything from it.
    Paste it again whenever that file changes.
 3. **Firestore Database → Indexes**: composite index on `stories`:
    `isCurated` Ascending, `timestamp` Descending (the newest-first feed).
-   Until it is built, the app shows posts unordered.
+   Until it is built, the app shows posts unordered and the home screen has
+   no photo of the day.
 4. **Photos live in Firestore** (the `photos` collection, one JPEG of at
    most 900 KB per document), not in Cloud Storage: a new project only gets
    a Storage bucket on the paid Blaze plan. The free plan allows 1 GiB stored
@@ -169,7 +170,9 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
    rules, which have zero tolerance for objectionable content and abusive
    users (`/terms.html`, also linked from the post screen and Pratique).
    Accounts can be deleted in the app (guideline 5.1.1(v)). Give Apple a demo account (e-mail + password) so the reviewer
-   can try posting.
+   can try posting. "Add to my calendar" (on an event) uses Apple's own
+   event editor (EventKitUI): from iOS 17 it needs no calendar access, the
+   app never asks for any, and the button is hidden on iOS 15 and 16.
 
 ## 4. Website and privacy policy
 

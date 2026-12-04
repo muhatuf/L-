@@ -3,6 +3,7 @@ package io.github.muhatuf.lhgo.data
 import io.github.muhatuf.lhgo.platform.LocalStore
 import io.github.muhatuf.lhgo.platform.PickedPhoto
 import io.github.muhatuf.lhgo.util.now
+import kotlin.time.Duration.Companion.minutes
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -75,6 +76,12 @@ object Community {
     /** The last feed loaded, so coming back to it is instant. */
     var lastFeed: List<Story>? = null
         private set
+
+    /** When [lastFeed] came from the server. */
+    private var lastFeedAt: Instant? = null
+
+    /** The home screen's own short list of the newest posts, and when it was read. */
+    private var newest: Pair<Instant, List<Story>>? = null
 
     private val profiles = HashMap<String, Profile>()
 
@@ -149,7 +156,39 @@ object Community {
         }
         val list = withCurrentAuthors(docs.map(::parse).filter(::visible).sortedByDescending { it.timestamp })
         lastFeed = list
+        lastFeedAt = now()
         return list
+    }
+
+    /**
+     * The newest published posts, for the photo of the day on the home screen.
+     * That screen opens far more often than the feed, and Firestore's free tier
+     * counts every document read, so: the Havrais feed if it was loaded in the
+     * last half hour, else the 20 newest posts, at most once every half hour
+     * (two minutes when pulled to refresh). Without the feed's index (see
+     * docs/PUBLISHING.md) it reads nothing rather than the whole collection.
+     */
+    suspend fun newestStories(refresh: Boolean = false): List<Story> {
+        val t = now()
+        val fresh = if (refresh) 2.minutes else 30.minutes
+        val feed = lastFeed
+        val feedAt = lastFeedAt
+        if (feed != null && feedAt != null && t - feedAt < fresh) return feed.filter(::visible)
+        newest?.let { (at, list) -> if (t - at < fresh) return list.filter(::visible) }
+        val tok = Auth.token(createAnonymous = false)
+        val list = try {
+            withCurrentAuthors(runQuery(storiesQuery(where("isCurated", fsBool(true)), newestFirst = true, limit = 20), tok)
+                .map(::parse).filter(::visible).sortedByDescending { it.timestamp })
+        } catch (e: FirebaseError) {
+            if (e.code != "FAILED_PRECONDITION") throw e
+            emptyList()
+        }
+        newest = t to list
+        return list
+    }
+
+    private fun updateNewest(change: (List<Story>) -> List<Story>) {
+        newest = newest?.let { (at, list) -> at to change(list) }
     }
 
     /** One member's published posts, newest first. */
@@ -324,6 +363,7 @@ object Community {
                 }.getOrDefault(now().toEpochMilliseconds())
                 val story = Story(id, uid, me?.name ?: "Havrais", me?.photo.orEmpty(), "", caption.trim(), place.trim(), uploaded, ts, emptySet())
                 lastFeed = listOf(story) + lastFeed.orEmpty()
+                updateNewest { listOf(story) + it }
                 story
             } catch (e: Throwable) {
                 // Don't leave orphaned photos behind a failed (or abandoned) post.
@@ -338,6 +378,7 @@ object Community {
         val uid = Auth.uid!!
         setLike(s.id, uid, on, tok)
         lastFeed = lastFeed?.map { if (it.id == s.id) it.withLike(uid, on) else it }
+        updateNewest { l -> l.map { if (it.id == s.id) it.withLike(uid, on) else it } }
     }
 
     private suspend fun setLike(storyId: String, uid: String, on: Boolean, tok: String) {
@@ -380,6 +421,7 @@ object Community {
         val tok = accountToken()
         deletePost(s, tok)
         lastFeed = lastFeed?.filterNot { it.id == s.id }
+        updateNewest { l -> l.filterNot { it.id == s.id } }
     }
 
     /** The post first, then its photos: a failure can only leave unseen files, never a post with missing photos. */
@@ -436,6 +478,7 @@ object Community {
         Repo.http.delete("${Fb.documents}/users/$uid?key=${Fb.key}") { header("Authorization", "Bearer $tok") }.ensureOk()
         profiles.remove(uid)
         lastFeed = lastFeed?.filterNot { it.uid == uid }
+        updateNewest { l -> l.filterNot { it.uid == uid } }
     }
 
     /**

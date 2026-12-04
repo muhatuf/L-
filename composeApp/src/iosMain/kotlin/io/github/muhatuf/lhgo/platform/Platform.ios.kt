@@ -9,6 +9,25 @@ import platform.UIKit.UIGraphicsBeginImageContextWithOptions
 import platform.CoreGraphics.CGSizeMake
 import platform.CoreGraphics.CGRectMake
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
+import io.github.muhatuf.lhgo.data.CalendarEntry
+import io.github.muhatuf.lhgo.util.PARIS
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.toInstant
+import kotlin.time.Instant
+import platform.EventKit.EKAlarm
+import platform.EventKit.EKEvent
+import platform.EventKit.EKEventStore
+import platform.EventKitUI.EKEventEditViewAction
+import platform.EventKitUI.EKEventEditViewController
+import platform.EventKitUI.EKEventEditViewDelegateProtocol
+import platform.Foundation.NSDate
+import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.UIKit.UIDevice
+import androidx.compose.ui.graphics.asSkiaBitmap
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -157,6 +176,75 @@ actual fun rememberShare(): (String) -> Unit = remember {
         }
     }
 }
+
+@Composable
+actual fun rememberShareImage(): (ByteArray, String) -> Unit = remember {
+    { png: ByteArray, text: String ->
+        val top = topController()
+        val image = UIImage.imageWithData(png.toNSData())
+        if (top != null) {
+            val sheet = UIActivityViewController(activityItems = listOfNotNull(image, text), applicationActivities = null)
+            sheet.popoverPresentationController?.sourceView = top.view
+            top.presentViewController(sheet, animated = true, completion = null)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- calendar
+
+/**
+ * From iOS 17 Apple's event editor runs outside the app and needs no calendar
+ * permission at all; earlier versions would, so the button is hidden there.
+ */
+actual val calendarSupported: Boolean
+    get() = (UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0) >= 17
+
+private val eventStore by lazy { EKEventStore() }
+private var editorDelegate: NSObject? = null   // kept alive while the editor is up
+
+private class EditorDelegate : NSObject(), EKEventEditViewDelegateProtocol {
+    override fun eventEditViewController(controller: EKEventEditViewController, didCompleteWithAction: EKEventEditViewAction) {
+        controller.dismissViewControllerAnimated(true, completion = null)
+        editorDelegate = null
+    }
+}
+
+private fun Instant.toNSDate(): NSDate = NSDate.dateWithTimeIntervalSince1970(toEpochMilliseconds() / 1000.0)
+
+@Composable
+actual fun rememberAddToCalendar(): (CalendarEntry) -> Boolean = remember {
+    { e: CalendarEntry ->
+        val top = topController()
+        if (top == null || !calendarSupported) false
+        else {
+            val event = EKEvent.eventWithEventStore(eventStore)
+            event.title = e.title
+            event.location = e.location
+            event.notes = e.notes
+            val start = e.start; val end = e.end; val first = e.firstDay; val last = e.lastDay
+            if (start != null && end != null) {
+                event.startDate = start.toNSDate()
+                event.endDate = end.toNSDate()
+                event.addAlarm(EKAlarm.alarmWithRelativeOffset(-3600.0))   // a reminder an hour before
+            } else if (first != null && last != null) {
+                event.allDay = true
+                event.startDate = LocalDateTime(first, LocalTime(12, 0)).toInstant(PARIS).toNSDate()
+                event.endDate = LocalDateTime(last, LocalTime(12, 0)).toInstant(PARIS).toNSDate()
+            }
+            val editor = EKEventEditViewController()
+            editor.eventStore = eventStore
+            editor.event = event
+            val delegate = EditorDelegate()
+            editorDelegate = delegate
+            editor.editViewDelegate = delegate
+            top.presentViewController(editor, animated = true, completion = null)
+            true
+        }
+    }
+}
+
+actual fun ImageBitmap.encodePng(): ByteArray =
+    Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes ?: ByteArray(0)
 
 /** iOS has no system back button; screens show their own back arrow. */
 @Composable

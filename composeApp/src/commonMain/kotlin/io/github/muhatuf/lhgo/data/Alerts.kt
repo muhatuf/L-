@@ -5,14 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.muhatuf.lhgo.i18n.beachVerdict
 import io.github.muhatuf.lhgo.platform.LocalStore
+import io.github.muhatuf.lhgo.util.now
 
 /** One notification to show. `key` makes sure the same news is never sent twice. */
 class Notice(val key: String, val title: String, val body: String)
 
 /**
  * Opt-in alerts. Only things that are about *you*: disruptions on the lines of
- * your saved stops, an event you saved happening tonight, and one "beach day"
- * nudge when the Indice Plage is excellent. Nothing promotional, ever.
+ * your saved stops, real rain about to start, an event you saved happening
+ * tonight, and one "beach day" nudge when the Indice Plage is excellent.
+ * Nothing promotional, ever.
  */
 object Alerts {
     var enabled by mutableStateOf(LocalStore.read("alerts") == "1")
@@ -47,7 +49,9 @@ object Alerts {
         val tonight = if (savedEvents.isEmpty()) emptyList() else runCatching {
             eventsTonight(Repo.events().value).filter { it.id in savedEvents }
         }.getOrDefault(emptyList())
-        return planNotices(fr, pulse, routes, tonight, hour, date, seen(), stopIds)
+        val rain = runCatching { LiveRain.get() }.getOrNull()
+            ?.let { rainNotice(rainOutlook(it.slots, now()), now(), fr) }
+        return planNotices(fr, pulse, routes, tonight, hour, date, seen(), stopIds, rain)
     }
 }
 
@@ -61,8 +65,11 @@ fun planNotices(
     date: String,
     seen: Set<String>,
     favouriteStops: Set<String> = emptySet(),
+    rainSoon: Notice? = null,
 ): List<Notice> {
     val out = ArrayList<Notice>()
+    // The most urgent first: rain is about to start (see rainNotice).
+    rainSoon?.let { out += it }
     pulse?.liaAlerts.orEmpty()
         // Network-wide notices (no line, no stop) stay in the app: they are
         // often surveys or display tests, not worth buzzing a phone for.

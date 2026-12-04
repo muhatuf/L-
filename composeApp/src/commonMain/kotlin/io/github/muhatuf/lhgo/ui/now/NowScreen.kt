@@ -4,6 +4,13 @@ import io.github.muhatuf.lhgo.util.cityName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.rounded.Favorite
+import io.github.muhatuf.lhgo.data.Community
+import io.github.muhatuf.lhgo.data.DailyPhoto
+import io.github.muhatuf.lhgo.data.dailyPhoto
+import io.github.muhatuf.lhgo.ui.stories.LocalCommunityNav
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,6 +63,17 @@ import io.github.muhatuf.lhgo.data.Event
 import io.github.muhatuf.lhgo.data.Loaded
 import io.github.muhatuf.lhgo.data.Pulse
 import io.github.muhatuf.lhgo.data.Repo
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.muhatuf.lhgo.data.LiveRain
+import io.github.muhatuf.lhgo.data.Nowcast
+import io.github.muhatuf.lhgo.data.RainOutlook
+import io.github.muhatuf.lhgo.data.RainSlot
+import io.github.muhatuf.lhgo.data.WET_MM
+import io.github.muhatuf.lhgo.data.nextTwoHours
+import io.github.muhatuf.lhgo.data.rainLine
+import io.github.muhatuf.lhgo.data.rainOutlook
+import kotlin.time.Duration.Companion.minutes
 import io.github.muhatuf.lhgo.i18n.LocalFrench
 import io.github.muhatuf.lhgo.i18n.aqiLabel
 import io.github.muhatuf.lhgo.i18n.beachReasonLabel
@@ -66,6 +84,11 @@ import io.github.muhatuf.lhgo.i18n.t
 import io.github.muhatuf.lhgo.i18n.weatherEmoji
 import io.github.muhatuf.lhgo.i18n.weatherLabel
 import io.github.muhatuf.lhgo.platform.rememberShare
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import io.github.muhatuf.lhgo.util.today
+import io.github.muhatuf.lhgo.platform.encodePng
+import io.github.muhatuf.lhgo.platform.rememberShareImage
 import io.github.muhatuf.lhgo.data.Favorites
 import io.github.muhatuf.lhgo.data.beachOutlook
 import io.github.muhatuf.lhgo.data.outlook
@@ -117,12 +140,20 @@ fun NowScreen(
     var failed by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }   // re-renders countdowns
+    var nowcast by remember { mutableStateOf<Nowcast?>(null) }
+    var daily by remember { mutableStateOf<DailyPhoto?>(null) }
     val scope = rememberCoroutineScope()
+    val community = LocalCommunityNav.current
 
     suspend fun load(force: Boolean) {
         runCatching { Repo.pulse(force) }
             .onSuccess { data = it; failed = false }
             .onFailure { if (data == null) failed = true }
+        // The next two hours of rain, straight from Open-Meteo (see Nowcast.kt).
+        nowcast = runCatching { LiveRain.get(force) }.getOrNull()
+        // The Havrais' photo of the day, read sparingly (see Community.newestStories).
+        if (Community.enabled) runCatching { Community.newestStories(refresh = force) }
+            .onSuccess { daily = dailyPhoto(it, now()) }
     }
     LaunchedEffect(Unit) {
         load(false)
@@ -139,6 +170,7 @@ fun NowScreen(
     ) {
         // Re-checked every minute, so an hour or a tide that has just passed drops off.
         val pulse = remember(data, tick) { data?.value?.asOf(now()) }
+        val rain = remember(nowcast, tick) { nowcast?.let { n -> rainOutlook(n.slots, now())?.let { it to n.slots } } }
         val favs = Favorites.all()
         LazyColumn(
             contentPadding = PaddingValues(
@@ -152,7 +184,7 @@ fun NowScreen(
             // The city right now comes first: the weather, then the beach.
             when {
                 pulse != null -> {
-                    pulse.weather?.let { item { WeatherHero(pulse) } }
+                    pulse.weather?.let { item { WeatherHero(pulse, rain) } }
                     pulse.beach?.let { item { BeachCard(pulse) } }
                 }
                 failed -> item { ErrorState({ scope.launch { load(true) } }) }
@@ -161,10 +193,12 @@ fun NowScreen(
             // Ideas for the moment: the evening planner from 4 pm, indoor ideas when rain is likely.
             val hour = nowParis().hour
             val evening = hour >= 16 || hour < 2
+            val soon = rain?.first
             val rainy = pulse?.weather?.let { w ->
                 w.hours.take(4).maxOfOrNull { it.rain ?: 0.0 } ?: 0.0 >= 50.0 ||
                     w.now.code in setOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
-            } == true
+            } == true || soon is RainOutlook.Stops || soon is RainOutlook.Lasts ||
+                (soon is RainOutlook.Starts && soon.at - now() < 60.minutes)
             if (evening || rainy) item { IdeasRow(evening, rainy, onEvening, onRainy) }
             if (favs.isNotEmpty()) item { FavoritesSection(onEvent, onPlace) }
             if (pulse != null) {
@@ -172,6 +206,9 @@ fun NowScreen(
                 pulse.events?.let { ev ->
                     if (ev.today.isNotEmpty()) item { TodayEvents(pulse, onEvent, onAgenda) }
                 }
+            }
+            daily?.let { d -> item(key = "daily-photo") { DailyPhotoCard(d) { community.post(d.story) } } }
+            if (pulse != null) {
                 if (pulse.liaAlerts.isNotEmpty()) item { AlertsCard(pulse) }
                 item { AirAndFerry(pulse) }
             }
@@ -257,7 +294,7 @@ private fun NowSkeleton() {
 }
 
 @Composable
-private fun WeatherHero(p: Pulse) {
+private fun WeatherHero(p: Pulse, rain: Pair<RainOutlook, List<RainSlot>>?) {
     val fr = LocalFrench.current
     val w = p.weather!!
     val n = w.now
@@ -292,6 +329,10 @@ private fun WeatherHero(p: Pulse) {
                         color = Color(0xFFFFC9B5), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                 }
             }
+            rain?.let { (outlook, slots) ->
+                Spacer(Modifier.height(12.dp))
+                RainStrip(outlook, slots)
+            }
             Spacer(Modifier.height(14.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(w.hours.take(12)) { h ->
@@ -310,10 +351,55 @@ private fun WeatherHero(p: Pulse) {
     }
 }
 
+/** The next two hours of rain: one line, and when rain is about, a bar per quarter hour. */
+@Composable
+private fun RainStrip(o: RainOutlook, slots: List<RainSlot>) {
+    val fr = LocalFrench.current
+    val clock = now()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = .12f)).padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (o is RainOutlook.Dry) "🌂" else "☔", fontSize = 16.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(rainLine(o, clock, fr), color = Color.White, style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold)
+        }
+        val ahead = nextTwoHours(slots, clock).orEmpty()
+        if (o !is RainOutlook.Dry && ahead.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().height(28.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom,
+            ) {
+                ahead.forEach { s ->
+                    val wet = s.mm >= WET_MM
+                    // 2 mm in a quarter hour (8 mm an hour, heavy rain) fills the bar.
+                    val f = if (wet) (0.2f + 0.8f * (s.mm / 2.0).toFloat()).coerceAtMost(1f) else 0.06f
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight(f)
+                            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .background(if (wet) Color(0xFFBDE3FF) else Color.White.copy(alpha = .25f)),
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                for (label in listOf(t("Maintenant", "Now"), "+1 h", "+2 h")) {
+                    Text(label, color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun BeachCard(p: Pulse) {
     val fr = LocalFrench.current
     val share = rememberShare()
+    val shareImage = rememberShareImage()
+    val paint = rememberBeachPainter()
+    val scope = rememberCoroutineScope()
     // After dark, the next afternoon's score rather than a red "3/10: it's night".
     val outlook = remember(p) {
         p.weather?.takeIf { p.beach?.reason == "night" }?.let { beachOutlook(it, p.sea, nowParis()) }
@@ -321,16 +407,35 @@ private fun BeachCard(p: Pulse) {
     val b = outlook?.beach ?: p.beach!!
     val verdict = beachVerdict(b.score, b.reason, fr)
     val ahead = outlook?.let { if (it.tomorrow) t("demain après-midi", "tomorrow afternoon") else t("cet après-midi", "this afternoon") }
+    // The picture to share: the score as a card, with the text alongside.
+    val picture = BeachPicture(
+        score = b.score,
+        heading = "Le Havre · " + (ahead ?: t("en ce moment", "right now")),
+        verdict = verdict,
+        details = listOfNotNull(
+            b.feels?.let { t("Ressenti", "Feels") + " ${it.roundToInt()}°" },
+            b.wind?.let { t("Vent", "Wind") + " ${it.roundToInt()} km/h" },
+            b.rain?.let { t("Pluie ${it.roundToInt()} %", "Rain ${it.roundToInt()}%") },
+            b.water?.let { t("Eau", "Water") + " ${it.roundToInt()}°" },
+        ).joinToString("  ·  "),
+        date = shortDate(outlook?.day ?: today(), fr).replaceFirstChar { it.uppercase() },
+        eyebrow = t("INDICE PLAGE", "BEACH INDEX"),
+        tagline = t("Le Havre, en direct", "Le Havre, live"),
+    )
     LCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Eyebrow(t("Indice Plage", "Beach index") + (ahead?.let { " · $it" } ?: ""))
             Spacer(Modifier.weight(1f))
             FilledTonalIconButton(onClick = {
                 val whenText = ahead?.let { " $it" } ?: ""
-                share(
-                    if (fr) "Indice Plage au Havre$whenText : ${b.score}/10 — $verdict\nvia LH GO"
+                val text = if (fr) "Indice Plage au Havre$whenText : ${b.score}/10 — $verdict\nvia LH GO"
                     else "Le Havre beach index$whenText: ${b.score}/10 — $verdict\nvia LH GO"
-                )
+                val image = runCatching { paint(picture) }.getOrNull()
+                if (image == null) share(text)
+                else scope.launch {
+                    val png = withContext(Dispatchers.Default) { runCatching { image.encodePng() }.getOrNull() }
+                    if (png != null && png.isNotEmpty()) shareImage(png, text) else share(text)
+                }
             }, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Share, t("Partager", "Share"), Modifier.size(18.dp)) }
         }
         Spacer(Modifier.height(8.dp))
@@ -481,6 +586,47 @@ fun EventChipCard(e: Event, onClick: () -> Unit) {
         Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(e.venue ?: cityName(e.city), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The Havrais' photo of the day (of the week on a quiet day); opens the post. */
+@Composable
+private fun DailyPhotoCard(d: DailyPhoto, onOpen: () -> Unit) {
+    val s = d.story
+    val open = t("Voir la publication", "See the post")
+    Column {
+        SectionTitle(if (d.ofTheWeek) t("Photo de la semaine", "Photo of the week") else t("Photo du jour", "Photo of the day")) {
+            Text(t("par les Havrais", "by locals"), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(d.photo.aspect.coerceIn(1f, 1.6f))
+                .clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
+                .clickable(onClickLabel = open, onClick = onOpen),
+        ) {
+            // The small version shows at once; the large one fades in over it.
+            AsyncImage(d.photo.thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            AsyncImage(d.photo.url, s.text.take(80).ifBlank { s.author }, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f))))
+                    .padding(start = 14.dp, end = 14.dp, top = 40.dp, bottom = 12.dp),
+            ) {
+                if (s.text.isNotBlank()) Text(s.text, color = Color.White, style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(listOf(s.author, s.place).filter { it.isNotBlank() }.joinToString(" · "),
+                        color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (s.likes.isNotEmpty()) {
+                        Icon(Icons.Rounded.Favorite, null, Modifier.size(16.dp), tint = Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${s.likes.size}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -321,8 +321,8 @@ private fun AlertsCard() {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(t("Me prévenir", "Notify me"), style = MaterialTheme.typography.titleSmall)
-                Text(t("Perturbations sur les lignes de vos arrêts favoris, vos événements enregistrés le soir même, et les très belles journées plage. Rien d'autre.",
-                       "Disruptions on the lines of your saved stops, your saved events on the day, and excellent beach days. Nothing else."),
+                Text(t("Perturbations sur les lignes de vos arrêts favoris, la pluie qui arrive (quand elle vaut un parapluie), vos événements enregistrés le soir même, et les très belles journées plage. Rien d'autre.",
+                       "Disruptions on the lines of your saved stops, rain about to start (when it's worth an umbrella), your saved events on the day, and excellent beach days. Nothing else."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (denied) Text(t("Notifications refusées : activez-les dans les réglages du téléphone.",
                                    "Notifications are blocked: allow them in the phone settings."),
