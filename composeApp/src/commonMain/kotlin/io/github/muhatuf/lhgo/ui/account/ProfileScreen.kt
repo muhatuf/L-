@@ -25,6 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PersonOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import io.github.muhatuf.lhgo.ui.stories.ReportDialog
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material3.AlertDialog
@@ -107,6 +114,8 @@ fun ProfileScreen(uid: String, contentPadding: PaddingValues, onBack: () -> Unit
     var attempt by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
 
     LaunchedEffect(uid, attempt) {
         runCatching { Community.profile(uid, fresh = true) }.getOrNull()?.let { profile = it }
@@ -122,7 +131,24 @@ fun ProfileScreen(uid: String, contentPadding: PaddingValues, onBack: () -> Unit
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            BackBar(me?.name ?: posts?.firstOrNull()?.author ?: t("Profil", "Profile"), onBack)
+            BackBar(me?.name ?: posts?.firstOrNull()?.author ?: t("Profil", "Profile"), onBack) {
+                // Someone else's page: report it or hide them (App Store 1.2, Play UGC policy).
+                if (!mine) Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, t("Plus d'options", "More options")) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(t("Signaler ce profil", "Report this profile")) },
+                            leadingIcon = { Icon(Icons.Rounded.Flag, null) },
+                            onClick = { menu = false; reporting = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(t("Masquer cet auteur", "Hide this author")) },
+                            leadingIcon = { Icon(Icons.Rounded.PersonOff, null) },
+                            onClick = { menu = false; Community.block(uid); onBack() },
+                        )
+                    }
+                }
+            }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             if (editing && me != null) EditProfile(me, onClose = { editing = false })
@@ -154,6 +180,11 @@ fun ProfileScreen(uid: String, contentPadding: PaddingValues, onBack: () -> Unit
     }
 
     if (deleting) DeleteAccountDialog(onDismiss = { deleting = false }, onDeleted = { deleting = false; onBack() })
+    if (reporting) ReportDialog(
+        onReport = { reporting = false; Community.reportProfile(uid, "user_report"); onBack() },
+        onDismiss = { reporting = false },
+        profile = true,
+    )
 }
 
 @Composable

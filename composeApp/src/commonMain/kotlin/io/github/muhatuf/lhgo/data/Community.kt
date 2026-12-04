@@ -452,23 +452,38 @@ object Community {
     private suspend fun sendReport(story: Story, reason: String) {
         val tok = runCatching { Auth.token() }.getOrNull() ?: return
         val uid = Auth.uid ?: return
-        runCatching {
-            val doc = fsFields(mapOf(
-                "storyId" to fsString(story.id),
-                "reason" to fsString(reason),
-                "timestamp" to fsInt(now().toEpochMilliseconds()),
-            ))
-            Repo.http.post("${Fb.documents}/reports?key=${Fb.key}") {
-                contentType(ContentType.Application.Json)
-                header("Authorization", "Bearer $tok")
-                setBody(doc.toString())
-            }
-        }
+        noteForModerators(tok, "storyId" to story.id, reason)
         if (uid == story.uid || uid in story.reporters) return
         val unpublish = story.reporters.size + 1 >= HIDE_AFTER_REPORTS
         val counted = runCatching { commit(listOf(reportWrite(story.id, uid, unpublish)), tok) }
         // Our copy of the post was out of date: count this report on its own.
         if (counted.isFailure && unpublish) runCatching { commit(listOf(reportWrite(story.id, uid, unpublish = false)), tok) }
+    }
+
+    /**
+     * Reports a member's profile (name, bio or photo): their posts disappear on
+     * this phone and a note goes to `reports` for the moderator.
+     */
+    fun reportProfile(uid: String, reason: String) {
+        block(uid)
+        background.launch {
+            val tok = runCatching { Auth.token() }.getOrNull() ?: return@launch
+            noteForModerators(tok, "userId" to uid, reason)
+        }
+    }
+
+    /** A note in `reports` about a post (storyId) or a member (userId); only the console reads them. */
+    private suspend fun noteForModerators(tok: String, about: Pair<String, String>, reason: String) = runCatching {
+        val doc = fsFields(mapOf(
+            about.first to fsString(about.second),
+            "reason" to fsString(reason),
+            "timestamp" to fsInt(now().toEpochMilliseconds()),
+        ))
+        Repo.http.post("${Fb.documents}/reports?key=${Fb.key}") {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $tok")
+            setBody(doc.toString())
+        }
     }
 
     private fun reportWrite(storyId: String, uid: String, unpublish: Boolean) = buildJsonObject {

@@ -98,6 +98,12 @@ def report(tok, uid, doc_id, unpublish=False):
     return commit(tok, [w])
 
 
+def note(tok, fields):
+    """Files a note for the moderators in `reports`, as the app does."""
+    h = {"Authorization": f"Bearer {tok}"} if tok else {}
+    return requests.post(f"{DOCS}/reports?key={KEY}", headers=h, json={"fields": fields})
+
+
 def published_ids():
     q = {"structuredQuery": {"from": [{"collectionId": "stories"}],
                              "where": {"fieldFilter": {"field": {"fieldPath": "isCurated"}, "op": "EQUAL",
@@ -226,6 +232,17 @@ def main():
                               "updateTransforms": [{"fieldPath": "reporters",
                                                     "appendMissingElements": {"values": [s(e_uid)]}}]}]).ok)
     check("likes still work next to reports", like(e_tok, e_uid, "p9").ok)
+
+    # Notes for the moderators, about a post or a member's profile.
+    when = i(1764800000000)
+    check("a note about a post is filed", note(a_tok, {"storyId": s("r1"), "reason": s("user_report"), "timestamp": when}).ok)
+    check("a note about a profile is filed", note(a_tok, {"userId": s(b_uid), "reason": s("user_report"), "timestamp": when}).ok)
+    check("a note must name a post or a profile", not note(a_tok, {"reason": s("user_report"), "timestamp": when}).ok)
+    check("a note has nothing else", not note(a_tok, {"userId": s(b_uid), "reason": s("x"), "timestamp": when, "email": s("x@y.z")}).ok)
+    check("signed-out people cannot file notes", not note(None, {"storyId": s("r1"), "reason": s("x"), "timestamp": when}).ok)
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", headers={"Authorization": f"Bearer {e_tok}"},
+                      json={"structuredQuery": {"from": [{"collectionId": "reports"}]}})
+    check("nobody reads the notes from the app", not r.ok)
 
     # Photos kept in Firestore
     jpeg = b"\xff\xd8\xff\xe0" + b"x" * 2000

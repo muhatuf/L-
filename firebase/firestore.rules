@@ -14,6 +14,7 @@ rules_version = '2';
 // - Anyone signed in can report a post: a note in `reports` (nobody can read
 //   those from the app) and their id added to the post's `reporters`. The third
 //   reporter also sets isCurated to false, which takes the post off every feed.
+//   A member's profile can be reported too: a note in `reports` with userId.
 // - Moderating, in the console: stories with isCurated == false are waiting.
 //   Delete the post, or put it back (isCurated true, reporters emptied).
 service cloud.firestore {
@@ -118,8 +119,10 @@ service cloud.firestore {
     }
 
     match /reports/{id} {
+      // A note for the moderator, about a post (storyId) or a member (userId).
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['storyId', 'reason', 'timestamp']);
+        && request.resource.data.keys().hasOnly(['storyId', 'userId', 'reason', 'timestamp'])
+        && request.resource.data.keys().hasAny(['storyId', 'userId']);
       allow read, update, delete: if false;
     }
   }

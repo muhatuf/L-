@@ -119,12 +119,15 @@ fun communityError(e: Throwable?, fr: Boolean): String = when ((e as? FirebaseEr
 
 /** Asks before reporting a post, and says what happens next. */
 @Composable
-fun ReportDialog(onReport: () -> Unit, onDismiss: () -> Unit) {
+fun ReportDialog(onReport: () -> Unit, onDismiss: () -> Unit, profile: Boolean = false) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(t("Signaler cette publication ?", "Report this post?")) },
+        title = { Text(if (profile) t("Signaler ce profil ?", "Report this profile?") else t("Signaler cette publication ?", "Report this post?")) },
         text = {
-            Text(t(
+            Text(if (profile) t(
+                "Vous ne verrez plus ses publications. Un modérateur vérifiera son profil et pourra supprimer le compte.",
+                "You won't see their posts any more. A moderator will check the profile and may delete the account.",
+            ) else t(
                 "Elle disparaît tout de suite pour vous. Au bout de $HIDE_AFTER_REPORTS signalements, elle est retirée pour tout le monde en attendant d'être vérifiée.",
                 "It disappears for you right away. After $HIDE_AFTER_REPORTS reports, it comes down for everyone until it has been checked.",
             ))

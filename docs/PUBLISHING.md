@@ -43,7 +43,10 @@ everything from it.
    it off every feed. Look now and then (Firestore → `stories`, filter
    `isCurated == false`): delete the post, or put it back by setting
    `isCurated` to `true` and emptying `reporters`. To take any post down
-   yourself, set its `isCurated` to `false`.
+   yourself, set its `isCurated` to `false`. Profiles can be reported too: a
+   note in `reports` with a `userId`. Look at `users/<userId>`; to remove a
+   member, delete their posts and profile, then the account in
+   Authentication.
 6. For CI builds to include the community, add three repository secrets
    (GitHub → Settings → Secrets and variables → Actions):
    `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_BUCKET`
@@ -160,7 +163,8 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
 7. Review notes for Apple (guideline 1.2): posts go live at once after a
    word filter that the server enforces too; every post has **Report** (three
    reports take it down for everyone until reviewed) and **Hide this author**,
-   in the feed and in the full-screen viewer; **Pratique → Nous contacter**
+   in the feed and in the full-screen viewer, and every member's page has
+   **Report this profile** and **Hide this author**; **Pratique → Nous contacter**
    is the contact link. Creating an account means ticking the community
    rules, which have zero tolerance for objectionable content and abusive
    users (`/terms.html`, also linked from the post screen and Pratique).
