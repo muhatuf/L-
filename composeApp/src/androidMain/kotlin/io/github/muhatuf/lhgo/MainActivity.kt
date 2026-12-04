@@ -11,6 +11,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AndroidApp.context = applicationContext
         enableEdgeToEdge()
-        setContent { App() }
+        // `adb shell am start -n …/.MainActivity -e start move` opens another screen (store screenshots).
+        setContent { App(start = intent?.getStringExtra("start")) }
     }
 }

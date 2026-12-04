@@ -66,8 +66,13 @@ private sealed interface Detail {
     data class Post(val story: io.github.muhatuf.lhgo.data.Story) : Detail
 }
 
+/**
+ * [start] opens the app on another screen than Now: a tab ("move", "discover",
+ * "explore", "essentials") or a page ("map", "tides", "evening"). Only the
+ * store screenshots use it (docs/store/README.md).
+ */
 @Composable
-fun App() {
+fun App(start: String? = null) {
     var french by remember { mutableStateOf(LangPrefs.load()) }
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx)
@@ -85,9 +90,17 @@ fun App() {
 
     CompositionLocalProvider(LocalFrench provides french) {
         LhgoTheme {
-            var tab by remember { mutableStateOf(Tab.NOW) }
+            var tab by remember { mutableStateOf(Tab.entries.firstOrNull { it.name.equals(start, ignoreCase = true) } ?: Tab.NOW) }
             var exploreTab by remember { mutableIntStateOf(0) }
-            val stack = remember { mutableStateListOf<Detail>() }
+            val stack = remember {
+                mutableStateListOf<Detail>().apply {
+                    when (start) {
+                        "map" -> add(Detail.MapPage("transit"))
+                        "tides" -> add(Detail.Tides)
+                        "evening" -> add(Detail.Evening)
+                    }
+                }
+            }
             fun push(d: Detail) { stack.add(d) }
             fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 

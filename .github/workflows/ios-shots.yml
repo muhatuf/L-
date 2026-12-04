@@ -1,0 +1,154 @@
+name: iPhone screenshots
+
+# Runs the iPhone app in Apple's simulator on a GitHub Mac, opens each main
+# screen and saves App Store screenshots (6.9-inch iPhone, 1320 x 2868) along
+# with the app's console output. Everything lands on the `store-shots` branch,
+# readable without a GitHub login. It is also the one place the iPhone app
+# actually runs before it reaches a phone: a crash fails the job.
+#
+# Run it from the Actions tab ("Run workflow"), ideally in the daytime: the
+# screens show the live weather, buses and events of that moment.
+# Built without the Firebase secrets: no test posts in the pictures, and no
+# key can end up in the published logs.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+    paths: [ '.github/workflows/ios-shots.yml' ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-shots
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - run: chmod +x gradlew
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        run: cd iosApp && xcodegen generate
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/LHGO.xcodeproj -scheme LHGO -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
+
+      - name: Boot an iPhone Pro Max simulator
+        id: sim
+        run: |
+          # Paris time, like the people in the pictures.
+          sudo ln -sf /usr/share/zoneinfo/Europe/Paris /etc/localtime || true
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[]
+            | select(.key | contains("iOS")) | .value[] | select(.name | contains("Pro Max"))]
+            | sort_by(.name) | last | .udid // empty')
+          [ -n "$UDID" ] || { xcrun simctl list devices available; echo "::error::No Pro Max simulator on this runner"; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Install the app and set the scene
+        env: { UDID: '${{ steps.sim.outputs.udid }}' }
+        run: |
+          APP=build/dd/Build/Products/Debug-iphonesimulator/LHGO.app
+          xcrun simctl install "$UDID" "$APP"
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          echo "BID=$BID" >> "$GITHUB_ENV"
+          # Standing by Le Havre town hall, location allowed: the screens show what is near.
+          xcrun simctl privacy "$UDID" grant location "$BID" || true
+          xcrun simctl location "$UDID" set 49.4938,0.1077 || true
+          # A clean status bar, as on Apple's own screenshots.
+          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active \
+            --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" \
+            --batteryState charged --batteryLevel 100 || true
+
+      - name: Run the app and take the screenshots
+        env: { UDID: '${{ steps.sim.outputs.udid }}' }
+        run: |
+          mkdir -p out/iphone out/logs
+          launch() {  # name, screen ("" = Now), seconds to wait
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            xcrun simctl launch --stdout="$PWD/out/logs/$1.out.txt" --stderr="$PWD/out/logs/$1.err.txt" \
+              "$UDID" "$BID" -AppleLanguages "(fr)" -AppleLocale fr_FR ${2:+-LHGO_START "$2"} \
+              || echo "The app could not be launched ($1)." >> out/problems.txt
+            sleep "$3"
+          }
+          alive() { pgrep -f "LHGO.app/LHGO" >/dev/null; }
+          # First launch: it fetches and caches the city data.
+          launch first-launch "" 75
+          alive || echo "The app closed during its first launch." >> out/problems.txt
+          n=1
+          for screen in now move discover explore essentials map tides; do
+            launch "$screen" "$screen" 30
+            if alive; then
+              xcrun simctl io "$UDID" screenshot "out/iphone/$n-$screen.png"
+            else
+              echo "The app closed on the '$screen' screen." >> out/problems.txt
+            fi
+            n=$((n+1))
+          done
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact \
+            --predicate 'process == "LHGO"' > out/logs/system.txt 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/LHGO* out/logs/ 2>/dev/null || true
+          ls -la out/iphone out/logs
+
+      - name: Publish to the store-shots branch
+        if: ${{ always() && steps.sim.outcome == 'success' }}
+        run: |
+          cd out
+          # Belt and braces: no API key ever goes into a public branch.
+          grep -rlE 'AIza[0-9A-Za-z_-]{20,}' . | while read -r f; do
+            sed -i '' -E 's/AIza[0-9A-Za-z_-]{20,}/[key hidden]/g' "$f"
+          done
+          if grep -rqE 'AIza[0-9A-Za-z_-]{20,}' .; then rm -rf logs; echo "logs dropped: a key was in them" > problems-logs.txt; fi
+          {
+            echo "# iPhone screenshots"
+            echo
+            echo "Run ${{ github.run_id }}, $(date '+%Y-%m-%d %H:%M') Paris time, commit ${GITHUB_SHA::7}."
+            echo "Simulator: $(xcrun simctl list devices | grep '${{ steps.sim.outputs.udid }}' | sed -E 's/ \(.*//' | xargs)"
+            if [ -f problems.txt ]; then echo; echo "Problems:"; echo; sed 's/^/- /' problems.txt; else echo; echo "No crash."; fi
+          } > README.md
+          git init -q -b store-shots
+          git config user.name "LH GO bot"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "iPhone screenshots, run ${{ github.run_id }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-shots
+
+      - name: Fail on a crash
+        if: ${{ always() && steps.sim.outcome == 'success' }}
+        run: |
+          if [ -f out/problems.txt ]; then
+            while read -r line; do echo "::error title=iPhone app::$line"; done < out/problems.txt
+            exit 1
+          fi
+
+      # Raw logs need a GitHub login to read; annotations are public.
+      - name: Publish compile errors
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          grep -E -A8 "^e: |error:|ERROR:|fatal error|Undefined symbol|What went wrong" build.log \
+            | sed -E 's#(/Users/runner/work/[^/]+/[^/]+/|file:///Users/runner/work/[^/]+/[^/]+/)##g' \
+            | grep -v '^--$' | awk '!seen[$0]++' | head -80 > errors.txt || true
+          [ -s errors.txt ] || exit 0
+          split -l 12 errors.txt chunk_
+          for f in chunk_*; do
+            msg=$(sed -e 's/%/%25/g' "$f" | awk '{printf "%s%%0A", substr($0,1,400)}')
+            echo "::error title=iOS compile errors::$msg"
+          done

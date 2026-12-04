@@ -29,6 +29,9 @@ targets:
       # Apple's "new event" sheet, for "Add to my calendar".
       - sdk: EventKit.framework
       - sdk: EventKitUI.framework
+      # Alerts: local notifications after a background refresh.
+      - sdk: UserNotifications.framework
+      - sdk: BackgroundTasks.framework
     info:
       path: Info.plist
       properties:
@@ -46,6 +49,9 @@ targets:
         NSCalendarsWriteOnlyAccessUsageDescription: "Pour ajouter à votre agenda l'événement que vous choisissez. / To add the event you pick to your calendar."
         NSCalendarsUsageDescription: "Pour ajouter à votre agenda l'événement que vous choisissez. / To add the event you pick to your calendar."
         LSApplicationQueriesSchemes: [tel, maps]
+        # Alerts (opt-in): iOS grants short background refreshes, see iOSApp.swift.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [io.github.muhatuf.lhgo.alerts]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.muhatuf.lhgo

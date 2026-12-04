@@ -74,6 +74,9 @@ import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
+import platform.UserNotifications.UNAuthorizationOptionAlert
+import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNUserNotificationCenter
 
 actual fun createHttpClient(): HttpClient = HttpClient(Darwin) {
     install(HttpTimeout) { requestTimeoutMillis = 25_000; connectTimeoutMillis = 10_000 }
@@ -335,12 +338,25 @@ actual fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit):
     }
 }
 
-// Background alerts on iOS need native notification + background-fetch code;
-// not built yet, so the setting is hidden there.
-actual val notificationsSupported: Boolean = false
+// Alerts: iOS wakes the app for short background checks (see IosAlerts.kt and
+// iOSApp.swift), which then post local notifications.
+actual val notificationsSupported: Boolean = true
 
 @Composable
-actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit = { onResult(false) }
+actual fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit {
+    val latest = rememberUpdatedState(onResult)
+    return remember {
+        {
+            // Asks once; after a refusal iOS answers false at once, and the card
+            // then points to the phone settings.
+            UNUserNotificationCenter.currentNotificationCenter().requestAuthorizationWithOptions(
+                UNAuthorizationOptionAlert or UNAuthorizationOptionSound,
+            ) { granted, _ ->
+                dispatch_async(dispatch_get_main_queue()) { latest.value(granted) }
+            }
+        }
+    }
+}
 
 // usePlatformInsets and scrimColor are still marked experimental in Compose Multiplatform.
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
