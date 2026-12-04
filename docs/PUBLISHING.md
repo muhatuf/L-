@@ -185,8 +185,10 @@ community rules at `/terms.html`, which the app links to.
       expects it): check `reports` in the Firestore console every day, or
       change that sentence in `docs/site/terms.html`.
 - [ ] Contact e-mail in both store listings (required for user content).
-- [ ] Paste the latest `firebase/firestore.rules` in the console (report
-      counting and the word filter need it; older rules just ignore them).
+- [ ] Paste the latest `firebase/firestore.rules` in the console and
+      Publish. Report counting, profile reports and the server-side word
+      filter need it: older rules refuse those writes (the app carries on,
+      but reports would not add up and nothing would come down).
 - [ ] Test posting a story end to end once Firebase rules are in place.
 - [ ] Delete the test posts left in `stories`.
 - [ ] Map: OpenFreeMap asks whoever builds on it to be 18 or older, and may
