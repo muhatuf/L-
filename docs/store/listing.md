@@ -73,9 +73,11 @@ Travel (primary) · Navigation / Maps & Navigation (secondary)
 ## URLs
 - Privacy policy: https://muhatuf.github.io/L-/privacy.html  (after enabling Pages)
 - Support: https://github.com/muhatuf/L-/issues
+- Community rules (terms): https://muhatuf.github.io/L-/terms.html
 
 ## Content rating notes
-User-generated content: yes. Posts go live at once after an automatic word
+User-generated content: yes. Creating an account means accepting community
+rules with zero tolerance for objectionable content. Posts go live at once after an automatic word
 filter (slurs, hard insults, porn), checked again by the server. Every post can
 be reported (three reports take it down for everyone until it is reviewed) and
 its author hidden. Contact link in the app (Pratique → Nous contacter). No

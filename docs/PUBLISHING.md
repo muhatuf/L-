@@ -161,19 +161,25 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
    word filter that the server enforces too; every post has **Report** (three
    reports take it down for everyone until reviewed) and **Hide this author**,
    in the feed and in the full-screen viewer; **Pratique → Nous contacter**
-   is the contact link. Accounts can be deleted in the app (guideline
-   5.1.1(v)). Give Apple a demo account (e-mail + password) so the reviewer
+   is the contact link. Creating an account means ticking the community
+   rules, which have zero tolerance for objectionable content and abusive
+   users (`/terms.html`, also linked from the post screen and Pratique).
+   Accounts can be deleted in the app (guideline 5.1.1(v)). Give Apple a demo account (e-mail + password) so the reviewer
    can try posting.
 
 ## 4. Website and privacy policy
 
 Repo **Settings → Pages → Source: GitHub Actions**, once. The **Website**
 workflow then publishes `docs/site/` to https://muhatuf.github.io/L-/ with the
-privacy policy at `/privacy.html` — use that URL in both stores.
+privacy policy at `/privacy.html` — use that URL in both stores — and the
+community rules at `/terms.html`, which the app links to.
 
 ## 5. Before the first public release
 
-- [ ] Privacy policy live at the URL above.
+- [ ] Privacy policy and community rules live at the URLs above.
+- [ ] The rules promise that reports are reviewed within 24 hours (Apple
+      expects it): check `reports` in the Firestore console every day, or
+      change that sentence in `docs/site/terms.html`.
 - [ ] Contact e-mail in both store listings (required for user content).
 - [ ] Paste the latest `firebase/firestore.rules` in the console (report
       counting and the word filter need it; older rules just ignore them).

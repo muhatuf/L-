@@ -21,6 +21,8 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: MapLibre
         product: MapLibre

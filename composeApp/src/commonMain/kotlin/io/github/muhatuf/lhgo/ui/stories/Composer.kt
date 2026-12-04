@@ -58,6 +58,9 @@ import io.github.muhatuf.lhgo.platform.PlatformBackHandler
 import io.github.muhatuf.lhgo.platform.rememberLocationState
 import io.github.muhatuf.lhgo.platform.rememberPhotoPicker
 import io.github.muhatuf.lhgo.ui.account.AccountForm
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalUriHandler
+import io.github.muhatuf.lhgo.ui.account.TERMS_URL
 import io.github.muhatuf.lhgo.ui.explore.BackBar
 import io.github.muhatuf.lhgo.ui.theme.Escale
 import io.github.muhatuf.lhgo.util.distanceM
@@ -75,6 +78,7 @@ private val ICONIC = listOf(
 @Composable
 fun ComposeScreen(contentPadding: PaddingValues, onBack: () -> Unit, onPosted: () -> Unit) {
     val fr = LocalFrench.current
+    val uri = LocalUriHandler.current
     if (!Auth.hasAccount) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
             BackBar(t("Nouvelle publication", "New post"), onBack)
@@ -198,10 +202,11 @@ fun ComposeScreen(contentPadding: PaddingValues, onBack: () -> Unit, onPosted: (
             }
 
             Text(
-                t("Restez respectueux. Pas de visages reconnaissables sans accord, ni de données personnelles. Votre publication est visible par tous ; tout contenu signalé peut être retiré.",
-                  "Be respectful. No recognisable faces without consent, no personal data. Your post is public; reported content may be removed."),
+                t("Restez respectueux. Pas de visages reconnaissables sans accord, ni de données personnelles. Votre publication est visible par tous ; tout contenu contraire aux règles est retiré.",
+                  "Be respectful. No recognisable faces without consent, no personal data. Your post is public; content that breaks the rules is removed."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            TextButton(onClick = { uri.openUri(TERMS_URL) }) { Text(t("Règles de la communauté", "Community rules")) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
             if (sending) {

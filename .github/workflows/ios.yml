@@ -108,6 +108,9 @@ jobs:
         run: |
           APP=build/dd/Build/Products/Release-iphoneos/LHGO.app
           test -x "$APP/LHGO" || { echo "::error::$APP was not built"; exit 1; }
+          # What App Store review and the map need inside the app.
+          test -f "$APP/PrivacyInfo.xcprivacy" || { echo "::error::PrivacyInfo.xcprivacy is missing from the app"; exit 1; }
+          test -d "$APP/Frameworks/MapLibre.framework" || { echo "::error::MapLibre.framework is not embedded"; exit 1; }
           mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/
           (cd ipa && zip -qry ../LHGO.ipa Payload)
           ls -lh LHGO.ipa

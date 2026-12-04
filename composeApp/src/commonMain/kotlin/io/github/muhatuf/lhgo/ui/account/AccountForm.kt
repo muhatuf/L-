@@ -1,7 +1,9 @@
 package io.github.muhatuf.lhgo.ui.account
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -10,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,8 +29,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,6 +45,8 @@ import io.github.muhatuf.lhgo.ui.stories.communityError
 import kotlinx.coroutines.launch
 
 const val PRIVACY_URL = "https://muhatuf.github.io/L-/privacy.html"
+/** The community rules everyone accepts when creating an account (App Store guideline 1.2). */
+const val TERMS_URL = "https://muhatuf.github.io/L-/terms.html"
 /** Where anyone can reach us: questions, problems, a post to take down. */
 const val SUPPORT_URL = "https://github.com/muhatuf/L-/issues"
 
@@ -54,12 +61,13 @@ fun AccountForm(intro: String?, onDone: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var accepted by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
 
     val emailOk = email.trim().let { it.contains('@') && it.substringAfter('@').contains('.') && !it.contains(' ') }
-    val ready = !busy && emailOk && if (creating) name.isNotBlank() && password.length >= 8 else password.isNotEmpty()
+    val ready = !busy && emailOk && if (creating) name.isNotBlank() && password.length >= 8 && accepted else password.isNotEmpty()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         intro?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
@@ -95,6 +103,21 @@ fun AccountForm(intro: String?, onDone: () -> Unit) {
                 }
             },
         )
+        if (creating) Column {
+            // The whole sentence ticks the box, not just the box.
+            Row(
+                Modifier.fillMaxWidth().toggleable(accepted, enabled = !busy, role = Role.Checkbox) { accepted = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(accepted, onCheckedChange = null, Modifier.padding(12.dp), enabled = !busy)
+                Text(
+                    t("J'accepte les règles de la communauté : aucun contenu injurieux, haineux, violent ou sexuel n'est toléré, et les comptes qui ne les respectent pas sont supprimés.",
+                      "I accept the community rules: no abusive, hateful, violent or sexual content is tolerated, and accounts that break them are deleted."),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            TextButton(onClick = { uri.openUri(TERMS_URL) }) { Text(t("Lire les règles", "Read the rules")) }
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
         Button(
