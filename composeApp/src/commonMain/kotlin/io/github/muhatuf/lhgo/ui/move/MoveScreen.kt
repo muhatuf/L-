@@ -162,7 +162,7 @@ fun MoveScreen(contentPadding: PaddingValues, onMap: () -> Unit = {}) {
         item { SectionTitle(t("Prochains passages", "Next departures")) }
         val b = boards
         when {
-            network == null || b == null -> item { Loading() }
+            network == null || b == null -> item { io.github.muhatuf.lhgo.ui.components.DeparturesSkeleton() }
             b.isEmpty() -> item {
                 LCard { Text(t("Aucun arrêt LiA à moins de 700 m.", "No LiA stop within 700 m.")) }
             }

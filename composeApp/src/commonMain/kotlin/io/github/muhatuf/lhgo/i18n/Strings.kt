@@ -68,14 +68,14 @@ fun beachVerdict(score: Int, reason: String, fr: Boolean): String {
             else -> if (fr) "Bof. Une balade, oui. Une baignade, non." else "Meh. A stroll, yes. A swim, no."
         }
         score >= 3 -> when (reason) {
-            "rain" -> if (fr) "La pluie gagne aujourd'hui. Direction le MuMa ?" else "Rain wins today. How about the MuMa?"
+            "rain" -> if (fr) "La pluie l'emporte. Direction le MuMa ?" else "Rain wins. How about the MuMa?"
             "cold", "cool" -> if (fr) "Trop frais pour la plage. Un café face à la mer ?" else "Too chilly for the beach. Coffee with a sea view?"
             else -> if (fr) "Pas terrible. Gardez la plage pour un autre jour." else "Not great. Save the beach for another day."
         }
         else -> when (reason) {
             "storm" -> if (fr) "Tempête. On admire la mer depuis la fenêtre." else "Storm. Admire the sea from indoors."
             "rain" -> if (fr) "Déluge. Restez au sec." else "Downpour. Stay dry."
-            else -> if (fr) "Oubliez la plage aujourd'hui." else "Forget the beach today."
+            else -> if (fr) "Oubliez la plage pour cette fois." else "Forget the beach this time."
         }
     }
 }

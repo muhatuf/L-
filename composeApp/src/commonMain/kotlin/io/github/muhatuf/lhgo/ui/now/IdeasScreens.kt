@@ -75,14 +75,22 @@ import kotlin.time.Instant
 // ---------------------------------------------------------------- cards on Maintenant
 
 @Composable
-fun IdeaCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    LCard(onClick = onClick, color = MaterialTheme.colorScheme.primaryContainer) {
+fun IdeaCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    sub: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,   // half width, next to another idea: title only
+) {
+    LCard(modifier, onClick = onClick, color = MaterialTheme.colorScheme.primaryContainer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconDot(icon, Manche)
-            Spacer(Modifier.width(12.dp))
+            IconDot(icon, Manche, size = if (compact) 32.dp else 38.dp)
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(title, style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2)
+                if (!compact) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
@@ -90,15 +98,17 @@ fun IdeaCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Strin
 }
 
 @Composable
-fun EveningCard(onClick: () -> Unit) = IdeaCard(
+fun EveningCard(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) = IdeaCard(
     Icons.Rounded.NightsStay, t("Ce soir au Havre", "Tonight in Le Havre"),
     t("Sorties, restos ouverts, dernier tram pour rentrer", "What's on, open restaurants, last tram home"), onClick,
+    modifier, compact,
 )
 
 @Composable
-fun RainyCard(onClick: () -> Unit) = IdeaCard(
-    Icons.Rounded.Umbrella, t("Il pleut ? Idées à l'abri", "Rainy? Indoor ideas"),
+fun RainyCard(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) = IdeaCard(
+    Icons.Rounded.Umbrella, if (compact) t("Idées à l'abri", "Indoor ideas") else t("Il pleut ? Idées à l'abri", "Rainy? Indoor ideas"),
     t("Musées, cinémas, expos — ouverts maintenant", "Museums, cinemas, exhibitions — open now"), onClick,
+    modifier, compact,
 )
 
 // ---------------------------------------------------------------- shared rows

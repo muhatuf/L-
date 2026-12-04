@@ -1,11 +1,16 @@
 package io.github.muhatuf.lhgo.ui.essentials
 
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -44,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -93,17 +99,67 @@ private val BASE_CATS = listOf(
 // Accessibility categories come first when the mode is on, last otherwise.
 private fun cats(a11y: Boolean) = if (a11y) A11Y_CATS + BASE_CATS else BASE_CATS + A11Y_CATS
 
-/** National French emergency and help numbers. */
+/** National French emergency and help numbers. 114 takes texts, not calls. */
+private class Emergency(val num: String, val fr: String, val en: String, val sms: Boolean = false)
+
+private val EMERGENCY_112 = Emergency("112", "Urgences, partout en Europe", "Emergency, anywhere in Europe")
 private val EMERGENCY = listOf(
-    Triple("112", "Urgences (Europe)", "Emergency (EU-wide)"),
-    Triple("15", "SAMU — urgence médicale", "Ambulance — medical"),
-    Triple("17", "Police secours", "Police"),
-    Triple("18", "Pompiers", "Fire brigade"),
-    Triple("114", "Urgences par SMS (sourds, malentendants)", "Emergency by text (deaf, hard of hearing)"),
-    Triple("115", "Samu social — sans abri", "Homeless emergency"),
-    Triple("119", "Enfance en danger", "Child at risk"),
-    Triple("3237", "Pharmacie de garde", "Duty pharmacy"),
+    Emergency("15", "SAMU", "Ambulance"),
+    Emergency("17", "Police", "Police"),
+    Emergency("18", "Pompiers", "Fire brigade"),
+    Emergency("114", "Par SMS (sourds)", "By text (deaf)", sms = true),
+    Emergency("115", "Sans-abri", "Homeless"),
+    Emergency("119", "Enfance en danger", "Child at risk"),
+    Emergency("3237", "Pharmacie de garde", "Duty pharmacy"),
 )
+
+/** 112 across the top, the other numbers in a grid below: the whole set in a third of a screen. */
+@Composable
+private fun EmergencyGrid() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Eyebrow(t("Urgences", "Emergencies"), Icons.Rounded.Call, MaterialTheme.colorScheme.error)
+        EmergencyTile(EMERGENCY_112, Modifier.fillMaxWidth(), big = true)
+        listOf(EMERGENCY.take(4), EMERGENCY.drop(4)).forEach { row ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { e ->
+                    // The last number takes the free cell too.
+                    val span = if (row.size == 3 && e === row.last()) 2f else 1f
+                    EmergencyTile(e, Modifier.weight(span).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmergencyTile(e: Emergency, modifier: Modifier = Modifier, big: Boolean = false) {
+    val fr = LocalFrench.current
+    val uri = LocalUriHandler.current
+    val label = if (fr) e.fr else e.en
+    val bg = if (big) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.errorContainer
+    val fg = if (big) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer
+    Box(
+        modifier.clip(MaterialTheme.shapes.small).background(bg)
+            .clickable(onClickLabel = if (e.sms) t("Écrire au ${e.num}", "Text ${e.num}") else t("Appeler le ${e.num}", "Call ${e.num}")) {
+                uri.openUri(if (e.sms) "sms:${e.num}" else "tel:${e.num}")
+            }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        if (big) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(e.num, style = MaterialTheme.typography.headlineLarge, color = fg)
+                Spacer(Modifier.width(14.dp))
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = fg)
+                Icon(Icons.Rounded.Call, null, tint = fg)
+            }
+        } else {
+            Column {
+                Text(e.num, style = MaterialTheme.typography.headlineSmall, color = fg, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = fg, maxLines = 3)
+            }
+        }
+    }
+}
 
 @Composable
 fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage: (Boolean) -> Unit) {
@@ -129,25 +185,7 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
     ) {
         item { Text(t("Pratique", "Essentials"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 8.dp)) }
 
-        item {
-            LCard(color = MaterialTheme.colorScheme.errorContainer) {
-                Eyebrow(t("Urgences", "Emergencies"), Icons.Rounded.Call, MaterialTheme.colorScheme.onErrorContainer)
-                Spacer(Modifier.height(4.dp))
-                EMERGENCY.forEach { (num, frLabel, enLabel) ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(num, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.width(64.dp))
-                        Text(if (fr) frLabel else enLabel, Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
-                        androidx.compose.material3.IconButton(onClick = { uri.openUri("tel:$num") }) {
-                            Icon(Icons.Rounded.Call, t("Appeler $num", "Call $num"), tint = MaterialTheme.colorScheme.onErrorContainer)
-                        }
-                    }
-                }
-            }
-        }
+        item { EmergencyGrid() }
 
         item { SectionTitle(t("Le plus proche de vous", "Nearest to you")) }
         item {

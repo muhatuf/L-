@@ -32,7 +32,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,14 +65,20 @@ import io.github.muhatuf.lhgo.i18n.t
 import io.github.muhatuf.lhgo.i18n.weatherEmoji
 import io.github.muhatuf.lhgo.i18n.weatherLabel
 import io.github.muhatuf.lhgo.platform.rememberShare
+import io.github.muhatuf.lhgo.data.Favorites
+import io.github.muhatuf.lhgo.data.beachOutlook
+import io.github.muhatuf.lhgo.ui.components.Bone
+import io.github.muhatuf.lhgo.ui.components.BoneLine
 import io.github.muhatuf.lhgo.ui.components.ErrorState
 import io.github.muhatuf.lhgo.ui.components.Eyebrow
 import io.github.muhatuf.lhgo.ui.components.LCard
-import io.github.muhatuf.lhgo.ui.components.Loading
 import io.github.muhatuf.lhgo.ui.components.MetricTile
 import io.github.muhatuf.lhgo.ui.components.Pill
 import io.github.muhatuf.lhgo.ui.components.ScoreRing
 import io.github.muhatuf.lhgo.ui.components.SectionTitle
+import io.github.muhatuf.lhgo.ui.components.SeeAll
+import io.github.muhatuf.lhgo.ui.components.Skeleton
+import androidx.compose.foundation.shape.CircleShape
 import io.github.muhatuf.lhgo.ui.theme.Escale
 import io.github.muhatuf.lhgo.ui.theme.Good
 import io.github.muhatuf.lhgo.ui.theme.Manche
@@ -130,6 +135,7 @@ fun NowScreen(
     ) {
         // Re-checked every minute, so an hour or a tide that has just passed drops off.
         val pulse = remember(data, tick) { data?.value?.asOf(now()) }
+        val favs = Favorites.all()
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
@@ -139,30 +145,34 @@ fun NowScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(pulse, data?.offline == true, tick) }
-            item { FavoritesSection(onEvent, onPlace) }
-            // Context cards: the evening planner from 4 pm, indoor ideas when rain is likely.
-            val hour = nowParis().hour
-            if (hour >= 16 || hour < 2) item { EveningCard(onEvening) }
-            val rainy = pulse?.weather?.let { w ->
-                w.hours.take(4).maxOfOrNull { it.rain ?: 0.0 } ?: 0.0 >= 50.0 ||
-                    w.now.code in setOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
-            } == true
-            if (rainy) item { RainyCard(onRainy) }
+            // The city right now comes first: the weather, then the beach.
             when {
                 pulse != null -> {
                     pulse.weather?.let { item { WeatherHero(pulse) } }
                     pulse.beach?.let { item { BeachCard(pulse) } }
-                    item { SeaAndSky(pulse, tick) }
-                    pulse.events?.let { ev ->
-                        if (ev.today.isNotEmpty()) item { TodayEvents(pulse, onEvent, onAgenda) }
-                    }
-                    if (pulse.liaAlerts.isNotEmpty()) item { AlertsCard(pulse) }
-                    item { AirAndFerry(pulse) }
-                    item { Footer(pulse) }
                 }
                 failed -> item { ErrorState({ scope.launch { load(true) } }) }
-                else -> item { Loading() }
+                else -> item { NowSkeleton() }
             }
+            // Ideas for the moment: the evening planner from 4 pm, indoor ideas when rain is likely.
+            val hour = nowParis().hour
+            val evening = hour >= 16 || hour < 2
+            val rainy = pulse?.weather?.let { w ->
+                w.hours.take(4).maxOfOrNull { it.rain ?: 0.0 } ?: 0.0 >= 50.0 ||
+                    w.now.code in setOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
+            } == true
+            if (evening || rainy) item { IdeasRow(evening, rainy, onEvening, onRainy) }
+            if (favs.isNotEmpty()) item { FavoritesSection(onEvent, onPlace) }
+            if (pulse != null) {
+                item { SeaAndSky(pulse, tick) }
+                pulse.events?.let { ev ->
+                    if (ev.today.isNotEmpty()) item { TodayEvents(pulse, onEvent, onAgenda) }
+                }
+                if (pulse.liaAlerts.isNotEmpty()) item { AlertsCard(pulse) }
+                item { AirAndFerry(pulse) }
+            }
+            if (favs.isEmpty()) item { FavoritesHint() }
+            if (pulse != null) item { Footer(pulse) }
         }
     }
 }
@@ -215,6 +225,33 @@ private fun dataTime(at: Instant, fr: Boolean): String {
     }
 }
 
+/** Stand-ins with the shape of the weather and the Indice Plage, while they load. */
+@Composable
+private fun NowSkeleton() {
+    Skeleton {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Bone(Modifier.fillMaxWidth().height(262.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.primaryContainer)
+            LCard {
+                BoneLine(0.3f, 10.dp)
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Bone(Modifier.size(96.dp), CircleShape)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BoneLine(0.95f, 16.dp)
+                        BoneLine(0.6f, 16.dp)
+                        BoneLine(0.5f, 10.dp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(4) { Bone(Modifier.weight(1f).height(54.dp)) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun WeatherHero(p: Pulse) {
     val fr = LocalFrench.current
@@ -226,16 +263,19 @@ private fun WeatherHero(p: Pulse) {
             .padding(18.dp),
     ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(weatherEmoji(n.code, n.day), fontSize = 52.sp)
-                Spacer(Modifier.width(12.dp))
+            Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(weatherEmoji(n.code, n.day), fontSize = 26.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(weatherLabel(n.code, fr), color = Color.White,
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    // The temperature in the stencil cut: the screen's one big number.
                     Text("${n.temp.roundToInt()}°", color = Color.White,
-                        style = MaterialTheme.typography.displayMedium)
-                    Text(weatherLabel(n.code, fr), color = Color.White.copy(alpha = .9f),
-                        style = MaterialTheme.typography.titleMedium)
+                        style = MaterialTheme.typography.displayLarge)
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(top = 4.dp)) {
                     w.days.firstOrNull()?.let {
                         Text("↑ ${it.max.roundToInt()}°  ↓ ${it.min.roundToInt()}°", color = Color.White,
                             style = MaterialTheme.typography.titleSmall)
@@ -269,17 +309,23 @@ private fun WeatherHero(p: Pulse) {
 @Composable
 private fun BeachCard(p: Pulse) {
     val fr = LocalFrench.current
-    val b = p.beach!!
     val share = rememberShare()
+    // After dark, the next afternoon's score rather than a red "3/10: it's night".
+    val outlook = remember(p) {
+        p.weather?.takeIf { p.beach?.reason == "night" }?.let { beachOutlook(it, p.sea, nowParis()) }
+    }
+    val b = outlook?.beach ?: p.beach!!
     val verdict = beachVerdict(b.score, b.reason, fr)
+    val ahead = outlook?.let { if (it.tomorrow) t("demain après-midi", "tomorrow afternoon") else t("cet après-midi", "this afternoon") }
     LCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow(t("Indice Plage", "Beach index"))
+            Eyebrow(t("Indice Plage", "Beach index") + (ahead?.let { " · $it" } ?: ""))
             Spacer(Modifier.weight(1f))
             FilledTonalIconButton(onClick = {
+                val whenText = ahead?.let { " $it" } ?: ""
                 share(
-                    if (fr) "Indice Plage au Havre : ${b.score}/10 — $verdict\nvia LH GO"
-                    else "Le Havre beach index: ${b.score}/10 — $verdict\nvia LH GO"
+                    if (fr) "Indice Plage au Havre$whenText : ${b.score}/10 — $verdict\nvia LH GO"
+                    else "Le Havre beach index$whenText: ${b.score}/10 — $verdict\nvia LH GO"
                 )
             }, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Share, t("Partager", "Share"), Modifier.size(18.dp)) }
         }
@@ -299,7 +345,7 @@ private fun BeachCard(p: Pulse) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile(t("Ressenti", "Feels"), "${b.feels?.roundToInt() ?: "—"}°", Modifier.weight(1f))
-            MetricTile(t("Vent km/h", "Wind km/h"), "${b.wind?.roundToInt() ?: "—"}", Modifier.weight(1f))
+            MetricTile(t("Vent", "Wind"), "${b.wind?.roundToInt() ?: "—"}", Modifier.weight(1f), unit = "km/h")
             MetricTile(t("Pluie", "Rain"), "${b.rain?.roundToInt() ?: "—"}%", Modifier.weight(1f))
             MetricTile(t("Eau", "Water"), b.water?.let { "${it.roundToInt()}°" } ?: "—", Modifier.weight(1f))
         }
@@ -355,7 +401,7 @@ private fun SeaAndSky(p: Pulse, tick: Int) {
                 days.mapNotNull { parseInstant(it.sunset) }.firstOrNull { minutesUntil(it) > -10 }
             }
             if (next == null) Text("—") else {
-                Text(next.hhmm(), style = MaterialTheme.typography.headlineMedium,
+                Text(next.hhmm(), style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer)
                 val mins = minutesUntil(next)
                 Text(
@@ -377,15 +423,21 @@ private fun SeaAndSky(p: Pulse, tick: Int) {
     }
 }
 
+/** "Ce soir au Havre" and "Il pleut ?": full cards alone, side by side and shorter together. */
+@Composable
+private fun IdeasRow(evening: Boolean, rainy: Boolean, onEvening: () -> Unit, onRainy: () -> Unit) {
+    val both = evening && rainy
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (evening) EveningCard(onEvening, Modifier.weight(1f), compact = both)
+        if (rainy) RainyCard(onRainy, Modifier.weight(1f), compact = both)
+    }
+}
+
 @Composable
 private fun TodayEvents(p: Pulse, onEvent: (Event) -> Unit, onAgenda: () -> Unit) {
     val ev = p.events!!
     Column {
-        SectionTitle(t("Aujourd'hui au Havre", "Today in Le Havre")) {
-            TextButton(onClick = onAgenda) {
-                Text(t("Agenda (${ev.weekendCount} ce week-end)", "Agenda (${ev.weekendCount} this weekend)"))
-            }
-        }
+        SectionTitle(t("Aujourd'hui au Havre", "Today in Le Havre")) { SeeAll(onAgenda) }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(ev.today, key = { it.id }) { e -> EventChipCard(e) { onEvent(e) } }
         }
@@ -453,7 +505,7 @@ private fun AirAndFerry(p: Pulse) {
             if (out == null) Text(t("Pas de départ prévu", "No sailing scheduled"), style = MaterialTheme.typography.bodyMedium)
             else {
                 val at = parseInstant(out.depart)
-                Text(at?.hhmm() ?: "—", style = MaterialTheme.typography.titleLarge)
+                Text(at?.hhmm() ?: "—", style = MaterialTheme.typography.displaySmall)
                 Text(t("→ ${out.to}", "→ ${out.to}"), style = MaterialTheme.typography.bodyMedium)
                 at?.let {
                     val local = it.toLocalDateTime(PARIS)

@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import io.github.muhatuf.lhgo.ui.components.DepartureBones
+import io.github.muhatuf.lhgo.ui.components.Skeleton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Event
@@ -53,24 +57,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
-/** "Mes favoris": the first thing on the home screen once you've saved something. */
+/** "Mes favoris": right under the weather and the beach once you've saved something. */
 @Composable
 fun FavoritesSection(onEvent: (Event) -> Unit, onPlace: (GuidePlace) -> Unit) {
     val favs = Favorites.all()
-    if (favs.isEmpty()) {
-        LCard(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.StarBorder, null, tint = Escale)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    t("Touchez ☆ sur un arrêt, un lieu ou un événement pour le retrouver ici, avec ses horaires en direct.",
-                      "Tap ☆ on a stop, place or event to keep it here, with live times."),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        return
-    }
+    if (favs.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(t("Mes favoris", "My favourites"))
         favs.filter { it.type == "stop" }.forEach { FavoriteStopCard(it) }
@@ -78,6 +69,23 @@ fun FavoritesSection(onEvent: (Event) -> Unit, onPlace: (GuidePlace) -> Unit) {
         if (places.isNotEmpty()) FavoritePlaces(places, onPlace)
         val events = favs.filter { it.type == "event" }
         if (events.isNotEmpty()) FavoriteEvents(events, onEvent)
+    }
+}
+
+/** Until something is saved: how favourites work, low on the home screen. */
+@Composable
+fun FavoritesHint() {
+    Row(
+        Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.StarBorder, null, Modifier.size(18.dp), tint = Escale)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            t("Touchez ☆ sur un arrêt, un lieu ou un événement pour le retrouver en haut de cet écran, avec ses horaires en direct.",
+              "Tap ☆ on a stop, place or event to keep it at the top of this screen, with live times."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -106,7 +114,7 @@ private fun FavoriteStopCard(f: Favorite) {
         }
         val list = deps
         when {
-            list == null -> Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            list == null -> Skeleton { Column { repeat(2) { DepartureBones() } } }
             list.isEmpty() -> Text(t("Pas de passage dans les prochaines heures.", "No departures in the coming hours."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {

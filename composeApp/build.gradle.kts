@@ -87,6 +87,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(compose.components.resources)
             implementation(libs.compose.icons.extended)
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
@@ -164,4 +165,10 @@ android {
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
+}
+
+// Bundled assets (the Big Shoulders typeface) live in commonMain/composeResources.
+compose.resources {
+    packageOfResClass = "io.github.muhatuf.lhgo.res"
+    publicResClass = false
 }

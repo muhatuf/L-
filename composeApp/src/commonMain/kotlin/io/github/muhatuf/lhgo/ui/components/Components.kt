@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -137,16 +137,22 @@ fun ScoreRing(score: Int, size: Dp = 96.dp, stroke: Dp = 10.dp) {
             drawArc(colour, 135f, 270f * score / 10f, false, tl, Size(d, d), style = Stroke(s, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$score", style = MaterialTheme.typography.headlineLarge, color = colour)
+            Text("$score", style = MaterialTheme.typography.displaySmall, color = colour)
             Text("/10", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+/** While a list loads: grey rows in its place (see Skeleton.kt). */
 @Composable
-fun Loading(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(strokeWidth = 3.dp)
+fun Loading(modifier: Modifier = Modifier) = ListSkeleton(modifier = modifier)
+
+/** The link at the end of a section title: "Tout voir ›". */
+@Composable
+fun SeeAll(onClick: () -> Unit) {
+    androidx.compose.material3.TextButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 4.dp)) {
+        Text(t("Tout voir", "See all"))
+        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp))
     }
 }
 
@@ -172,7 +178,7 @@ fun ErrorState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MetricTile(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null) {
+fun MetricTile(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, unit: String? = null) {
     Column(
         modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -182,7 +188,14 @@ fun MetricTile(label: String, value: String, modifier: Modifier = Modifier, sub:
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(2.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A unit rides small after the value ("10 km/h"), so the label stays one short word.
+        Row {
+            Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            if (unit != null) {
+                Text(" $unit", Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Clip)
+            }
+        }
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }

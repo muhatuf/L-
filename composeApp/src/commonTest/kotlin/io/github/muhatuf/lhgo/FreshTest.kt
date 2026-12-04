@@ -12,6 +12,7 @@ import io.github.muhatuf.lhgo.data.WeatherHour
 import io.github.muhatuf.lhgo.data.WeatherNow
 import io.github.muhatuf.lhgo.data.asOf
 import io.github.muhatuf.lhgo.data.beachIndex
+import io.github.muhatuf.lhgo.data.beachOutlook
 import io.github.muhatuf.lhgo.data.eventsSlice
 import io.github.muhatuf.lhgo.data.parseOpenMeteo
 import io.github.muhatuf.lhgo.data.weatherFresh
@@ -120,6 +121,25 @@ class FreshTest {
         val day = (0 until 4).map { hour("2026-07-02T1${4 + it}:00", 24.0) }
         val p = Pulse(generatedAt = "2026-07-01T20:00+02:00", weather = Weather(hours = night + day))
         assertEquals(10, p.asOf(at("2026-07-02T14:05+02:00")).beach!!.score)
+    }
+
+    @Test fun atNightTheBeachIndexLooksAtTheNextAfternoon() {
+        // 22:00: tonight is dark; tomorrow 14–18 h is windy (32 km/h → "wind", 7.5 → 8).
+        val tonight = (22..23).map { hour("2026-07-01T$it:00", 24.0, day = false) } +
+            (0..13).map { hour("2026-07-02T${it.toString().padStart(2, '0')}:00", 24.0, day = it >= 7) }
+        val afternoon = (14..17).map { hour("2026-07-02T$it:00", 24.0, wind = 32.0) }
+        val w = Weather(hours = tonight + afternoon)
+        assertEquals("night", beachIndex(w, null)!!.reason)
+        val o = beachOutlook(w, null, kotlinx.datetime.LocalDateTime.parse("2026-07-01T22:00"))!!
+        assertTrue(o.tomorrow)
+        assertEquals(LocalDate.parse("2026-07-02"), o.day)
+        assertEquals(8, o.beach.score)
+        assertEquals("wind", o.beach.reason)
+        // In the small hours it is this afternoon, and a forecast that stops short gives nothing.
+        val early = beachOutlook(w, null, kotlinx.datetime.LocalDateTime.parse("2026-07-02T03:00"))!!
+        assertFalse(early.tomorrow)
+        assertEquals(LocalDate.parse("2026-07-02"), early.day)
+        assertNull(beachOutlook(w.copy(hours = tonight), null, kotlinx.datetime.LocalDateTime.parse("2026-07-01T22:00")))
     }
 
     private fun ev(id: String, start: String, end: String? = null, free: Boolean = false, time: String? = null) =

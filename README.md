@@ -37,3 +37,10 @@ Open data from LiA / Le Havre Seine Métropole (ODbL), the City of Le Havre
 (Licence Ouverte), Open-Meteo (CC BY 4.0), Voi (GBFS), Brittany Ferries,
 prix-carburants (Licence Ouverte) and the Le Havre Étretat tourist office.
 LH GO is independent and not affiliated with any of them.
+
+## Typeface
+
+Titles and big numbers use Big Shoulders Display and Big Shoulders Stencil
+Display (The Big Shoulders Project Authors, SIL Open Font License 1.1, see
+[`docs/licenses/BigShoulders-OFL.txt`](docs/licenses/BigShoulders-OFL.txt)),
+cut down to Latin and fixed weights in `composeApp/src/commonMain/composeResources/font/`.

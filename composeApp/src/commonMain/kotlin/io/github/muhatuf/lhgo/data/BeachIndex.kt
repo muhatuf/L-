@@ -1,6 +1,28 @@
 package io.github.muhatuf.lhgo.data
 
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.plus
 import kotlin.math.round
+
+/** The Indice Plage for an afternoon to come, shown at night instead of "it's dark". */
+data class BeachOutlook(val day: LocalDate, val tomorrow: Boolean, val beach: Beach)
+
+/**
+ * After dark the score only says "night". Score the next afternoon instead,
+ * 14:00–18:00: tomorrow's once today's has begun, today's in the small hours.
+ * Null when the forecast doesn't reach that far.
+ */
+fun beachOutlook(w: Weather, sea: Sea?, at: LocalDateTime): BeachOutlook? {
+    val tomorrow = at.hour >= 14
+    val day = if (tomorrow) at.date.plus(DatePeriod(days = 1)) else at.date
+    val from = "${day}T14:00"
+    val hours = w.hours.dropWhile { it.time < from }.take(4)
+    if (hours.size < 4 || !hours.first().time.startsWith(from)) return null
+    val beach = beachIndex(w.copy(hours = hours), sea) ?: return null
+    return BeachOutlook(day, tomorrow, beach)
+}
 
 /**
  * The Indice Plage: a 0–10 "should I go to the beach?" score for the next four

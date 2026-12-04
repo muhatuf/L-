@@ -8,11 +8,18 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.muhatuf.lhgo.res.Res
+import io.github.muhatuf.lhgo.res.bigshoulders_display_bold
+import io.github.muhatuf.lhgo.res.bigshoulders_display_extrabold
+import io.github.muhatuf.lhgo.res.bigshoulders_stencil_extrabold
+import org.jetbrains.compose.resources.Font
 
 // The city's palette.
 val Manche = Color(0xFF0B3C5D)        // the Channel, deep
@@ -55,18 +62,48 @@ private val Dark = darkColorScheme(
     error = Color(0xFFFF8A80),
 )
 
-private val base = Typography()
-private val Type = Typography(
-    displayLarge = base.displayLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp),
-    displayMedium = base.displayMedium.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
-    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold),
-    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-)
+/**
+ * LH GO's type. Titles are set in Big Shoulders, a condensed grotesque cut like
+ * port signage; big numbers (the temperature, the Indice Plage, sunset and
+ * sailing times) in its stencil cut, like the codes painted on the containers
+ * at Port 2000. Body text stays in the phone's own font, the most legible at
+ * small sizes. Fonts: commonMain/composeResources/font, SIL OFL (docs/licenses).
+ *
+ *   display*   stencil, for numbers only
+ *   headline*  screen titles, place names
+ *   titleLarge section titles, short values
+ */
+@Composable
+private fun lhgoTypography(): Typography {
+    val titles = FontFamily(
+        Font(Res.font.bigshoulders_display_bold, FontWeight.Bold),
+        Font(Res.font.bigshoulders_display_extrabold, FontWeight.ExtraBold),
+    )
+    val numbers = FontFamily(Font(Res.font.bigshoulders_stencil_extrabold, FontWeight.ExtraBold))
+    return remember(titles, numbers) {
+        val base = Typography()
+        fun TextStyle.inNumbers(size: Int, line: Int, tracking: Double = 0.0) = copy(
+            fontFamily = numbers, fontWeight = FontWeight.ExtraBold,
+            fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.sp,
+        )
+        fun TextStyle.inTitles(size: Int, line: Int, weight: FontWeight = FontWeight.ExtraBold, tracking: Double = 0.0) = copy(
+            fontFamily = titles, fontWeight = weight,
+            fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.sp,
+        )
+        Typography(
+            displayLarge = base.displayLarge.inNumbers(96, 92, -1.0),
+            displayMedium = base.displayMedium.inNumbers(64, 64, -0.5),
+            displaySmall = base.displaySmall.inNumbers(42, 44),
+            headlineLarge = base.headlineLarge.inTitles(40, 44),
+            headlineMedium = base.headlineMedium.inTitles(32, 36),
+            headlineSmall = base.headlineSmall.inTitles(27, 32),
+            titleLarge = base.titleLarge.inTitles(25, 30, FontWeight.Bold, 0.2),
+            titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+        )
+    }
+}
 
 private val Shapes = Shapes(
     small = RoundedCornerShape(10.dp),
@@ -78,7 +115,7 @@ private val Shapes = Shapes(
 fun LhgoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) Dark else Light,
-        typography = Type,
+        typography = lhgoTypography(),
         shapes = Shapes,
         content = content,
     )
