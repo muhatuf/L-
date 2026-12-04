@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.muhatuf.lhgo.util.webImage
 import io.github.muhatuf.lhgo.data.GuidePlace
 import io.github.muhatuf.lhgo.data.OpenState
 import io.github.muhatuf.lhgo.data.Repo
@@ -286,8 +287,9 @@ private fun SightCard(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
     LCard(onClick = onClick) {
         Box(Modifier.fillMaxWidth().height(170.dp).clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainer)) {
-            if (p.image.isNotBlank()) {
-                AsyncImage(p.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val picture = webImage(p.image)
+            if (picture != null) {
+                AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
                 Icon(groupOf(p.group).icon, null, Modifier.align(Alignment.Center).size(48.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -322,8 +324,9 @@ private fun PlaceRow(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
     val g = groupOf(p.group)
     LCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (p.image.isNotBlank()) {
-                AsyncImage(p.image, null, Modifier.size(64.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
+            val picture = webImage(p.image)
+            if (picture != null) {
+                AsyncImage(picture, null, Modifier.size(64.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
             } else {
                 IconDot(g.icon, g.color, size = 48.dp)
             }

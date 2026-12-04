@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.muhatuf.lhgo.util.webImage
 import io.github.muhatuf.lhgo.data.GuidePlace
 import io.github.muhatuf.lhgo.data.minutesToClock
 import io.github.muhatuf.lhgo.i18n.LocalFrench
@@ -88,9 +89,10 @@ fun PlaceDetail(p: GuidePlace, bottomPadding: PaddingValues, onBack: () -> Unit)
     val dist = distanceM(here, p.lat, p.lon)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(if (p.image.isNotBlank()) 280.dp else 150.dp).background(g.color)) {
-            if (p.image.isNotBlank()) {
-                AsyncImage(p.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val picture = webImage(p.image)
+        Box(Modifier.fillMaxWidth().height(if (picture != null) 280.dp else 150.dp).background(g.color)) {
+            if (picture != null) {
+                AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
                 Icon(g.icon, null, Modifier.align(Alignment.Center).size(64.dp), tint = Color.White.copy(alpha = .9f))
             }

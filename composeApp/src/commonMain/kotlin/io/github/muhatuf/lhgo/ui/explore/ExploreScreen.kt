@@ -58,6 +58,7 @@ import io.github.muhatuf.lhgo.ui.components.IconDot
 import io.github.muhatuf.lhgo.ui.components.LCard
 import io.github.muhatuf.lhgo.ui.components.Loading
 import io.github.muhatuf.lhgo.ui.components.Pill
+import io.github.muhatuf.lhgo.util.webImage
 import io.github.muhatuf.lhgo.data.TrailProgress
 import io.github.muhatuf.lhgo.data.stopKey
 import io.github.muhatuf.lhgo.data.ticked
@@ -173,8 +174,9 @@ private fun EventRow(e: Event, onClick: () -> Unit) {
     LCard(onClick = onClick) {
         Row {
             Box(Modifier.size(84.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)) {
-                if (!e.imageUrl.isNullOrBlank()) {
-                    AsyncImage(e.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                val picture = webImage(e.imageUrl)
+                if (picture != null) {
+                    AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else Icon(Icons.Rounded.Event, null, Modifier.align(Alignment.Center))
                 if (start != null) {
                     Column(

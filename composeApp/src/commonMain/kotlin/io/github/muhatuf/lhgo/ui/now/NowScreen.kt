@@ -4,6 +4,7 @@ import io.github.muhatuf.lhgo.util.cityName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import io.github.muhatuf.lhgo.util.webImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.rounded.Favorite
@@ -570,8 +571,9 @@ fun EventChipCard(e: Event, onClick: () -> Unit) {
     LCard(Modifier.width(220.dp), onClick = onClick) {
         Box(Modifier.fillMaxWidth().height(110.dp).clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainer)) {
-            if (!e.imageUrl.isNullOrBlank()) {
-                AsyncImage(model = e.imageUrl, contentDescription = null, modifier = Modifier.fillMaxSize(),
+            val picture = webImage(e.imageUrl)
+            if (picture != null) {
+                AsyncImage(model = picture, contentDescription = null, modifier = Modifier.fillMaxSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             } else {
                 Icon(Icons.Rounded.Event, null, Modifier.align(Alignment.Center).size(36.dp),

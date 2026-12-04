@@ -104,6 +104,7 @@ import io.github.muhatuf.lhgo.util.now
 import io.github.muhatuf.lhgo.util.parseDate
 import io.github.muhatuf.lhgo.util.today
 import io.github.muhatuf.lhgo.util.walkMinutes
+import io.github.muhatuf.lhgo.util.webImage
 import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
@@ -129,9 +130,10 @@ fun EventDetail(e: Event, bottomPadding: PaddingValues, onBack: () -> Unit) {
     val share = rememberShare()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(280.dp).background(MaterialTheme.colorScheme.surfaceContainer)) {
-            if (!e.imageUrl.isNullOrBlank()) {
+            val picture = webImage(e.imageUrl)
+            if (picture != null) {
                 // The image CDN only serves the size it publishes; other widths return 502.
-                AsyncImage(e.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else Icon(Icons.Rounded.Event, null, Modifier.align(Alignment.Center).size(56.dp))
             Row(Modifier.statusBarsPadding().padding(8.dp)) {
                 FilledIconButton(onClick = onBack, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = .5f))) {

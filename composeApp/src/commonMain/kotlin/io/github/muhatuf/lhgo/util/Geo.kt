@@ -58,3 +58,11 @@ fun cityName(raw: String?): String {
     flush(null)
     return out.toString()
 }
+
+/**
+ * A picture address the app can load, or null. Scraped pages sometimes give a
+ * lazy-loading placeholder ("data:image/svg+xml,...", an empty image) instead
+ * of the real picture: better the category icon than a blank grey box.
+ */
+fun webImage(url: String?): String? =
+    url?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }

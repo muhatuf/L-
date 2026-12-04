@@ -287,6 +287,25 @@ def parse_prices(lines: list[str]) -> dict[str, Any]:
 # Scraper
 # --------------------------------------------------------------------------- #
 
+def image_src(img) -> str:
+    """The picture's real address, or "". Lazy-loading pages put a blank
+    data: SVG in src and the real address in data-src or a srcset; a data:
+    URI is never kept (the app would show an empty grey box)."""
+    if img is None:
+        return ""
+    candidates = [img.get(a) for a in ("src", "data-src", "data-lazy-src", "data-original")]
+    sets = [img.get("data-srcset"), img.get("srcset")]
+    picture = img.find_parent("picture")
+    if picture is not None:
+        sets += [s.get("data-srcset") or s.get("srcset") for s in picture.find_all("source")]
+    candidates += [v.split(",")[0].strip().split(" ")[0] for v in sets if v]
+    for v in candidates:
+        v = (v or "").strip()
+        if v and not v.startswith("data:"):
+            return urljoin(BASE_URL, v)
+    return ""
+
+
 class LeHavreEventsScraper:
     def __init__(self, delay: float = 0.6, timeout: int = 30):
         self.timeout = timeout
@@ -376,7 +395,7 @@ class LeHavreEventsScraper:
             event_id = m.group(1) if m else detail_url
 
         img = item.select_one("div.iG img") or item.select_one("img")
-        image_url = urljoin(BASE_URL, img["src"]) if img and img.get("src") else ""
+        image_url = image_src(img)
 
         place = item.select_one("p.place")
         city = _clean(place.get_text(" ")) if place else ""
