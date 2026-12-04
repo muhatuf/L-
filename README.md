@@ -15,7 +15,7 @@ See [`docs/VISION.md`](docs/VISION.md) for the product and
 | `iosApp/` | iOS wrapper; the Xcode project is generated with XcodeGen |
 | `pipeline/` | Python data pipeline, published to the `data` branch twice an hour |
 | `.github/workflows/` | City data (twice an hour), Android APK, iOS build, iPhone `.ipa` + TestFlight |
-| `firebase/` | Firestore and Storage security rules |
+| `firebase/` | Firestore and Storage security rules, and their emulator tests (`rules_test.py`) |
 | `legacy-android-app/` | The original 2025 Views app, kept for reference |
 
 ## Build
@@ -30,6 +30,25 @@ python -m pipeline.build --out site --all    # data, from pipeline/requirements.
 Community stories need Firebase settings at build time, from a local
 `google-services.json` (gitignored) or `FIREBASE_*` environment variables.
 Without them the app builds fine and the stories tab says "coming soon".
+
+## Community
+
+Havrais (Go out → Locals) is the one part with user content: photo posts,
+profiles and likes on Firebase (Auth + Firestore; photos are stored in
+Firestore, as Cloud Storage needs a paid plan). Posts go live at once, so:
+
+- a word filter (slurs, hard insults, porn) in the app, `data/Moderation.kt`,
+  and the same list in `firebase/firestore.rules`, which a unit test keeps in step;
+- creating an account means accepting the community rules
+  ([`docs/site/terms.html`](docs/site/terms.html));
+- every post and profile can be reported, and any author hidden; three
+  reports from different people take a post off the feed until reviewed
+  (see PUBLISHING.md, "Moderation").
+
+Privacy policy: [`docs/site/privacy.html`](docs/site/privacy.html). Rule
+tests run against the local emulators:
+`firebase emulators:exec --project demo-lhgo --only auth,firestore,storage "python rules_test.py"`
+from `firebase/` (Java 21).
 
 ## Data
 
