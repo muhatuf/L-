@@ -52,6 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material3.TextButton
+import io.github.muhatuf.lhgo.ui.account.PRIVACY_URL
+import io.github.muhatuf.lhgo.ui.account.SUPPORT_URL
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.muhatuf.lhgo.data.Places
@@ -280,6 +283,10 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
                        "LH GO is an independent project, not affiliated with the City of Le Havre or LiA."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("LH GO 2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { uri.openUri(SUPPORT_URL) }) { Text(t("Nous contacter", "Contact us")) }
+                    TextButton(onClick = { uri.openUri(PRIVACY_URL) }) { Text(t("Confidentialité", "Privacy")) }
+                }
             }
         }
     }
@@ -293,6 +300,8 @@ private val Credits = listOf(
     "Brittany Ferries" to "Horaires des traversées (GTFS, transport.data.gouv.fr)",
     "Ministère de l'Économie" to "Prix des carburants — Licence Ouverte",
     "Office de Tourisme Le Havre Étretat" to "Agenda des événements · lehavre-etretat-tourisme.com",
+    "OpenStreetMap" to "Carte et lieux — © contributeurs OpenStreetMap, ODbL · openstreetmap.org/copyright",
+    "OpenFreeMap · MapLibre" to "Fond de carte (tuiles OpenMapTiles) et son affichage — openfreemap.org · maplibre.org",
 )
 
 @Composable

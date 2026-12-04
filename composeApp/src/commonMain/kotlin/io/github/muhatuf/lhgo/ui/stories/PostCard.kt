@@ -109,6 +109,7 @@ fun PostCard(
     val mine = s.uid.isNotEmpty() && s.uid == Auth.uid && Auth.hasAccount
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmReport by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var burst by remember { mutableIntStateOf(0) }
 
@@ -138,7 +139,7 @@ fun PostCard(
                     ) else {
                         DropdownMenuItem(
                             text = { Text(t("Signaler", "Report")) }, leadingIcon = { Icon(Icons.Rounded.Flag, null) },
-                            onClick = { menu = false; onRemove { it.id == s.id }; scope.launch { Community.report(s, "user_report") } },
+                            onClick = { menu = false; confirmReport = true },
                         )
                         DropdownMenuItem(
                             text = { Text(t("Masquer cet auteur", "Hide this author")) }, leadingIcon = { Icon(Icons.Rounded.PersonOff, null) },
@@ -232,6 +233,11 @@ fun PostCard(
             )
         }
     }
+
+    if (confirmReport) ReportDialog(
+        onReport = { confirmReport = false; onRemove { it.id == s.id }; Community.report(s, "user_report") },
+        onDismiss = { confirmReport = false },
+    )
 
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },

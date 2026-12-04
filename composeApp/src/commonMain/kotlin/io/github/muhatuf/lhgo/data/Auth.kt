@@ -181,6 +181,8 @@ object Auth {
 
     /** Creates an account and its public profile. */
     suspend fun signUp(name: String, email: String, password: String): Result<Profile> = runCatching {
+        // Before the account exists, so a refused name doesn't leave one behind.
+        if (WordFilter.flagged(name)) throw FirebaseError(BAD_WORDS, 0)
         val mail = email.trim()
         val anon = session?.takeIf { it.email == null }
         val linked = anon?.let {

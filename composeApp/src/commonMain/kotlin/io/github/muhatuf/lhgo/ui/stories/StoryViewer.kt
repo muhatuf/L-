@@ -26,7 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +102,9 @@ fun StoryViewer(
     current: (String) -> Story?,
     onLike: (Story, Boolean) -> Unit,
     onSeen: (Story) -> Unit,
+    /** Report a post, or hide its author: both close the viewer. */
+    onReport: (Story) -> Unit,
+    onBlock: (Story) -> Unit,
     onClose: () -> Unit,
 ) {
     val fr = LocalFrench.current
@@ -104,6 +112,10 @@ fun StoryViewer(
     var g by remember { mutableIntStateOf(start.coerceIn(0, groups.lastIndex)) }
     var i by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    // Held by a finger, or a menu is open: the photo stays.
+    val stopped = paused || menu || reporting
     var restart by remember { mutableIntStateOf(0) }
     val close by rememberUpdatedState(onClose)
 
@@ -127,9 +139,9 @@ fun StoryViewer(
     val story = current(slide.story.id) ?: slide.story
     val progress = remember(g, i, restart) { Animatable(0f) }
 
-    LaunchedEffect(g, i, restart, paused) {
+    LaunchedEffect(g, i, restart, stopped) {
         onSeen(slide.story)
-        if (paused) return@LaunchedEffect
+        if (stopped) return@LaunchedEffect
         val left = ((1f - progress.value) * SLIDE_MS).toInt().coerceAtLeast(1)
         progress.animateTo(1f, tween(left, easing = LinearEasing))
         next()
@@ -186,6 +198,20 @@ fun StoryViewer(
                     Spacer(Modifier.width(8.dp))
                     Text(timeAgo(story.timestamp, fr), color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.weight(1f))
+                    val mine = story.uid.isNotEmpty() && story.uid == Auth.uid && Auth.hasAccount
+                    if (!mine) Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, t("Options", "Options"), tint = Color.White) }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(t("Signaler", "Report")) }, leadingIcon = { Icon(Icons.Rounded.Flag, null) },
+                                onClick = { menu = false; reporting = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(t("Masquer cet auteur", "Hide this author")) }, leadingIcon = { Icon(Icons.Rounded.PersonOff, null) },
+                                onClick = { menu = false; onBlock(story) },
+                            )
+                        }
+                    }
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, t("Fermer", "Close"), tint = Color.White) }
                 }
             }
@@ -221,5 +247,6 @@ fun StoryViewer(
                 }
             }
         }
+        if (reporting) ReportDialog(onReport = { reporting = false; onReport(story) }, onDismiss = { reporting = false })
     }
 }

@@ -40,6 +40,8 @@ import io.github.muhatuf.lhgo.ui.stories.communityError
 import kotlinx.coroutines.launch
 
 const val PRIVACY_URL = "https://muhatuf.github.io/L-/privacy.html"
+/** Where anyone can reach us: questions, problems, a post to take down. */
+const val SUPPORT_URL = "https://github.com/muhatuf/L-/issues"
 
 /** Create an account or sign in, with email and password. */
 @Composable

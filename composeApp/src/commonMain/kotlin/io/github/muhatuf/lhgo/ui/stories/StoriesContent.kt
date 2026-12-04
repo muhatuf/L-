@@ -156,6 +156,8 @@ fun StoriesContent(contentPadding: PaddingValues) {
             current = { id -> stories?.firstOrNull { it.id == id } },
             onLike = like,
             onSeen = { s -> if (s.id !in seen) { Community.markSeen(listOf(s.id)); seen = seen + s.id } },
+            onReport = { s -> viewing = null; remove { it.id == s.id }; Community.report(s, "user_report") },
+            onBlock = { s -> viewing = null; Community.block(s.authorKey); remove { it.authorKey == s.authorKey } },
             onClose = { viewing = null },
         )
     }

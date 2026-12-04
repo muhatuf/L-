@@ -86,6 +86,26 @@ def like(tok, uid, doc_id, on=True):
                          "currentDocument": {"exists": True}}])
 
 
+def report(tok, uid, doc_id, unpublish=False):
+    """Adds the reporter's id to `reporters`, as the app does; the third report also unpublishes."""
+    add_me = {"fieldPath": "reporters", "appendMissingElements": {"values": [s(uid)]}}
+    if unpublish:
+        w = {"update": {"name": f"{DB}/documents/stories/{doc_id}", "fields": {"isCurated": b(False)}},
+             "updateMask": {"fieldPaths": ["isCurated"]}, "updateTransforms": [add_me]}
+    else:
+        w = {"transform": {"document": f"{DB}/documents/stories/{doc_id}", "fieldTransforms": [add_me]}}
+    w["currentDocument"] = {"exists": True}
+    return commit(tok, [w])
+
+
+def published_ids():
+    q = {"structuredQuery": {"from": [{"collectionId": "stories"}],
+                             "where": {"fieldFilter": {"field": {"fieldPath": "isCurated"}, "op": "EQUAL",
+                                                       "value": b(True)}}}}
+    r = requests.post(f"{DOCS}:runQuery?key={KEY}", json=q)
+    return {x["document"]["name"].rsplit("/", 1)[1] for x in r.json() if "document" in x} if r.ok else None
+
+
 def put_photo(tok, doc_id, uid, data, extra=None):
     """Saves a photo document the way the app does (POST with a chosen id)."""
     value = data if isinstance(data, dict) else {"bytesValue": base64.b64encode(data).decode()}
@@ -115,6 +135,15 @@ def main():
     check("cannot write someone else's profile",
           not requests.patch(f"{DOCS}/users/{b_uid}", headers={"Authorization": f"Bearer {c_tok}"}, json=prof).ok)
     check("profiles are public", requests.get(f"{DOCS}/users/{b_uid}").ok)
+    rude = {"fields": {"name": s("Connard"), "bio": s(""), "photo": s(""), "createdAt": i(1)}}
+    check("a refused word can't be a name",
+          not requests.patch(f"{DOCS}/users/{c_uid}", headers={"Authorization": f"Bearer {c_tok}"}, json=rude).ok)
+    rude["fields"].update(name=s("Tom"), bio=s("j'adore le PORNO"))
+    check("...nor be in a bio",
+          not requests.patch(f"{DOCS}/users/{c_uid}", headers={"Authorization": f"Bearer {c_tok}"}, json=rude).ok)
+    ok_bio = {"fields": {"name": s("Tom"), "bio": s("Randonnée pédestre, vue unique"), "photo": s(""), "createdAt": i(1)}}
+    check("words that only contain one are fine",
+          requests.patch(f"{DOCS}/users/{c_uid}", headers={"Authorization": f"Bearer {c_tok}"}, json=ok_bio).ok)
 
     # Posting
     check("account posts with server time", create_story(b_tok, "p1", story_fields(b_uid)).ok)
@@ -131,6 +160,9 @@ def main():
           not create_story(b_tok, "p8", story_fields(b_uid, photos=arr([]), description=s("court"))).ok)
     check("text-only post with real text is fine",
           create_story(b_tok, "p9", story_fields(b_uid, photos=arr([]), description=s("Une belle journée au Havre !"))).ok)
+    check("a caption with a refused word is refused",
+          not create_story(b_tok, "p10", story_fields(b_uid, description=s("Quelle bande de\nconnards"))).ok)
+    check("...so is a place", not create_story(b_tok, "p11", story_fields(b_uid, place=s("Sale arabe"))).ok)
 
     # Likes
     check("anonymous can like", like(a_tok, a_uid, "p1").ok)
@@ -168,6 +200,32 @@ def main():
                       json={"structuredQuery": {"from": [{"collectionId": "stories"}], "where": liked_by}})
     check("...but only among published posts", not r.ok)
     check("and take my like back", like(c_tok, c_uid, "p1", on=False).ok)
+
+    # Reports: each reader counts once; the third one takes the post down.
+    d_uid, d_tok = anon()
+    e_uid, e_tok = account("eve@lhgo.test")
+    check("account posts another", create_story(b_tok, "r1", story_fields(b_uid)).ok)
+    check("anonymous reader can report", report(a_tok, a_uid, "r1").ok)
+    check("reporting twice is refused", not report(a_tok, a_uid, "r1").ok)
+    check("cannot report for someone else", not report(c_tok, d_uid, "r1").ok)
+    check("cannot report my own post", not report(b_tok, b_uid, "r1").ok)
+    check("the second report cannot unpublish", not report(c_tok, c_uid, "r1", unpublish=True).ok)
+    check("...but counts on its own", report(c_tok, c_uid, "r1").ok)
+    check("the third report unpublishes", report(d_tok, d_uid, "r1", unpublish=True).ok)
+    check("an unpublished post leaves the feed", "r1" not in (published_ids() or {"r1"}))
+    r = requests.get(f"{DOCS}/stories/r1", headers={"Authorization": f"Bearer {b_tok}"})
+    check("its author still sees it", r.ok)
+    check("others no longer can", not requests.get(f"{DOCS}/stories/r1", headers={"Authorization": f"Bearer {e_tok}"}).ok)
+    put_back = commit(e_tok, [{"update": {"name": f"{DB}/documents/stories/r1", "fields": {"isCurated": b(True)}},
+                               "updateMask": {"fieldPaths": ["isCurated"]}}])
+    check("nobody can put it back from the app", not put_back.ok)
+    check("a report cannot change anything else",
+          not commit(e_tok, [{"update": {"name": f"{DB}/documents/stories/p9",
+                                         "fields": {"description": s("piraté")}},
+                              "updateMask": {"fieldPaths": ["description"]},
+                              "updateTransforms": [{"fieldPath": "reporters",
+                                                    "appendMissingElements": {"values": [s(e_uid)]}}]}]).ok)
+    check("likes still work next to reports", like(e_tok, e_uid, "p9").ok)
 
     # Photos kept in Firestore
     jpeg = b"\xff\xd8\xff\xe0" + b"x" * 2000

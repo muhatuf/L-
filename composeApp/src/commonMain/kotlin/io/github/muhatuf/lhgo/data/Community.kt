@@ -14,7 +14,11 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -44,6 +48,8 @@ data class Story(
     val photos: List<Photo>,
     val timestamp: Long,
     val likes: Set<String>,
+    /** Who reported it: [HIDE_AFTER_REPORTS] of them take it off the feed. */
+    val reporters: Set<String> = emptySet(),
 ) {
     /** Groups posts by author, for story circles and blocking. */
     val authorKey: String get() = uid.ifEmpty { "name:$author" }
@@ -56,9 +62,12 @@ data class Story(
  * and iOS. Reading needs nothing; liking uses the silent anonymous session;
  * posting needs an account ([Auth.hasAccount]).
  *
- * Moderation: posts go live at once (isCurated = true). The owner hides one by
- * setting isCurated to false in the console. Readers can report a post (it goes
- * to `reports` and disappears for them) and hide an author.
+ * Moderation: posts go live at once (isCurated = true), once their text has
+ * passed [WordFilter] (the server checks it too). Readers can report a post: it
+ * disappears for them, a note goes to `reports`, and the [HIDE_AFTER_REPORTS]th
+ * different reader takes it off everyone's feed (isCurated = false) until the
+ * moderator restores or deletes it in the console. Readers can also hide an
+ * author, on their phone.
  */
 object Community {
     val enabled: Boolean get() = FirebaseConfig.enabled
@@ -68,6 +77,9 @@ object Community {
         private set
 
     private val profiles = HashMap<String, Profile>()
+
+    /** Outlives the screens, so a report still goes out once its post has left the screen. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // ---- reading ----------------------------------------------------------
 
@@ -120,6 +132,7 @@ object Community {
             photos = photos,
             timestamp = f.millis("timestamp"),
             likes = f.strings("likes").toSet(),
+            reporters = f.strings("reporters").toSet(),
         )
     }
 
@@ -146,12 +159,14 @@ object Community {
         // Our own posts include ones a moderator hid, so the author still sees them.
         val filter = if (mine) where("uid", fsString(uid)) else allOf(where("uid", fsString(uid)), where("isCurated", fsBool(true)))
         return withCurrentAuthors(runQuery(storiesQuery(filter, newestFirst = false, limit = 200), tok)
-            .map(::parse).sortedByDescending { it.timestamp })
+            .map(::parse).filter { mine || it.reporters.size < HIDE_AFTER_REPORTS }.sortedByDescending { it.timestamp })
     }
 
     private fun visible(s: Story): Boolean {
         val blocked = blockedAuthors()
-        return s.id !in hiddenIds() && s.authorKey !in blocked && s.author !in blocked
+        return s.id !in hiddenIds() && s.authorKey !in blocked && s.author !in blocked &&
+            // Already reported enough, even if the post is still marked published.
+            s.reporters.size < HIDE_AFTER_REPORTS
     }
 
     private suspend fun withCurrentAuthors(list: List<Story>): List<Story> {
@@ -264,6 +279,7 @@ object Community {
      */
     suspend fun post(caption: String, place: String, photos: List<PickedPhoto>, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result<Story> =
         runCatching {
+            if (WordFilter.flagged(caption) || WordFilter.flagged(place)) throw FirebaseError(BAD_WORDS, 0)
             val tok = accountToken()
             val uid = Auth.uid!!
             val me = Auth.me
@@ -378,6 +394,7 @@ object Community {
 
     /** Creates or replaces a member's public profile. [token] is passed during sign-up, before the session is kept. */
     suspend fun saveProfile(p: Profile, token: String? = null) {
+        if (WordFilter.flagged(p.name) || WordFilter.flagged(p.bio)) throw FirebaseError(BAD_WORDS, 0)
         val tok = token ?: accountToken()
         val fields = mapOf(
             "name" to fsString(p.name), "bio" to fsString(p.bio),
@@ -421,11 +438,21 @@ object Community {
         lastFeed = lastFeed?.filterNot { it.uid == uid }
     }
 
-    /** Files a report for moderators and hides the story on this device straight away. */
-    suspend fun report(story: Story, reason: String) {
+    /**
+     * Reports a post: it disappears on this phone straight away, a note goes to
+     * `reports` for the moderator, and this reader is counted on the post. The
+     * [HIDE_AFTER_REPORTS]th different reader also unpublishes it, which the
+     * rules only allow at that count.
+     */
+    fun report(story: Story, reason: String) {
         hide(story.id)
+        background.launch { sendReport(story, reason) }
+    }
+
+    private suspend fun sendReport(story: Story, reason: String) {
+        val tok = runCatching { Auth.token() }.getOrNull() ?: return
+        val uid = Auth.uid ?: return
         runCatching {
-            val tok = Auth.token()
             val doc = fsFields(mapOf(
                 "storyId" to fsString(story.id),
                 "reason" to fsString(reason),
@@ -433,10 +460,36 @@ object Community {
             ))
             Repo.http.post("${Fb.documents}/reports?key=${Fb.key}") {
                 contentType(ContentType.Application.Json)
-                if (tok != null) header("Authorization", "Bearer $tok")
+                header("Authorization", "Bearer $tok")
                 setBody(doc.toString())
             }
         }
+        if (uid == story.uid || uid in story.reporters) return
+        val unpublish = story.reporters.size + 1 >= HIDE_AFTER_REPORTS
+        val counted = runCatching { commit(listOf(reportWrite(story.id, uid, unpublish)), tok) }
+        // Our copy of the post was out of date: count this report on its own.
+        if (counted.isFailure && unpublish) runCatching { commit(listOf(reportWrite(story.id, uid, unpublish = false)), tok) }
+    }
+
+    private fun reportWrite(storyId: String, uid: String, unpublish: Boolean) = buildJsonObject {
+        val addMe = buildJsonObject {
+            put("fieldPath", "reporters")
+            put("appendMissingElements", buildJsonObject { put("values", jsonArrayOf(fsString(uid))) })
+        }
+        if (unpublish) {
+            put("update", buildJsonObject {
+                put("name", Fb.docName("stories/$storyId"))
+                put("fields", JsonObject(mapOf("isCurated" to fsBool(false))))
+            })
+            put("updateMask", buildJsonObject { put("fieldPaths", jsonArrayOf(jsonStr("isCurated"))) })
+            put("updateTransforms", jsonArrayOf(addMe))
+        } else {
+            put("transform", buildJsonObject {
+                put("document", Fb.docName("stories/$storyId"))
+                put("fieldTransforms", jsonArrayOf(addMe))
+            })
+        }
+        put("currentDocument", buildJsonObject { put("exists", true) })
     }
 
     // ---- on this phone only --------------------------------------------------

@@ -9,8 +9,13 @@ rules_version = '2';
 // - Photos are JPEGs kept in `photos` (one per document, at most 900 KiB),
 //   because Cloud Storage needs the paid Blaze plan. Nobody can change one.
 // - Authors can delete their own posts, photos and profile (account deletion).
-// - To hide a story, set isCurated to false (boolean) in the console.
-// - Anyone signed in can file a report; nobody can read reports from the app.
+// - Text with a refused word (clean(), the same list as WordFilter in the app)
+//   can't be posted, nor used as a name or a bio.
+// - Anyone signed in can report a post: a note in `reports` (nobody can read
+//   those from the app) and their id added to the post's `reporters`. The third
+//   reporter also sets isCurated to false, which takes the post off every feed.
+// - Moderating, in the console: stories with isCurated == false are waiting.
+//   Delete the post, or put it back (isCurated true, reporters emptied).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -20,6 +25,12 @@ service cloud.firestore {
     }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // No slur, hard insult or porn word, as whole words in any case. Generated
+    // from WordFilter in the app (data/Moderation.kt): change both together.
+    function clean(text) {
+      return !text.lower().matches('(?s)(.*[^a-z0-9à-ÿœ])?(connard|connards|connasse|connasses|salope|salopes|salaud|salauds|pute|putes|pétasse|pétasses|petasse|pouffiasse|pouffiasses|enculé|enculés|enculée|encule|encules|enculer|enculeur|fdp|ntm|nique|niquer|niquez|suceuse|suceuses|pd|pédé|pédés|pede|pedes|tarlouze|tarlouzes|gouine|gouines|négro|négros|negro|negros|nègre|nègres|negre|negres|bougnoule|bougnoules|bicot|bicots|youpin|youpins|youpine|chinetoque|chinetoques|bamboula|crouille|crouilles|niakoué|niakoue|sale arabe|sales arabes|sale juif|sales juifs|sale noir|sales noirs|sale noire|heil hitler|sieg heil|fuck|fucks|fucking|fucked|fucker|motherfucker|cunt|cunts|twat|nigger|niggers|nigga|niggas|faggot|faggots|fag|fags|whore|whores|slut|sluts|bitch|bitches|kike|kikes|spic|spics|chink|chinks|paki|pakis|wetback|tranny|porn|porno|pornographie|pornography|xxx|onlyfans|nudes)([^a-z0-9à-ÿœ].*)?');
+    }
+
     // One like toggled by the caller: their id added or removed, and only that.
     function likeChange(before, after) {
       let me = [request.auth.uid].toSet();
@@ -28,6 +39,23 @@ service cloud.firestore {
       return after.size() <= 50000 && (
         (added == me && removed.size() == 0 && after.size() == before.size() + 1) ||
         (removed == me && added.size() == 0 && after.size() == before.size() - 1));
+    }
+
+    // One report by the caller, on someone else's post: their id added to
+    // `reporters`, and only that. From the third report on, the same write may
+    // also unpublish the post.
+    function reportChange() {
+      let before = resource.data.get('reporters', []);
+      let after = request.resource.data.get('reporters', []);
+      let keys = request.resource.data.diff(resource.data).affectedKeys();
+      return request.auth.uid != resource.data.get('uid', '')
+        && after is list && after.size() <= 1000
+        && after.toSet().difference(before.toSet()) == [request.auth.uid].toSet()
+        && before.toSet().difference(after.toSet()).size() == 0
+        && after.size() == before.size() + 1
+        && (keys.hasOnly(['reporters'])
+            || (keys.hasOnly(['reporters', 'isCurated'])
+                && request.resource.data.isCurated == false && after.size() >= 3));
     }
 
     match /stories/{id} {
@@ -46,13 +74,16 @@ service cloud.firestore {
         && request.resource.data.place is string && request.resource.data.place.size() <= 80
         && request.resource.data.photos is list && request.resource.data.photos.size() <= 6
         && (request.resource.data.photos.size() > 0 || request.resource.data.description.size() >= 10)
+        && clean(request.resource.data.description) && clean(request.resource.data.place)
+        && clean(request.resource.data.author)
         // Set by the server (REQUEST_TIME), so nobody can date a post into the future.
         && request.resource.data.timestamp == request.time;
 
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
-        && request.resource.data.likes is list
-        && likeChange(resource.data.get('likes', []), request.resource.data.likes);
+      allow update: if signedIn() && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+          && request.resource.data.likes is list
+          && likeChange(resource.data.get('likes', []), request.resource.data.likes))
+        || reportChange());
 
       allow delete: if isOwner(resource.data.get('uid', ''));
     }
@@ -80,6 +111,7 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
         && request.resource.data.bio is string && request.resource.data.bio.size() <= 160
+        && clean(request.resource.data.name) && clean(request.resource.data.bio)
         && request.resource.data.photo is string && request.resource.data.photo.size() <= 600
         && request.resource.data.createdAt is int;
       allow delete: if isOwner(uid);

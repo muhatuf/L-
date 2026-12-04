@@ -22,6 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.muhatuf.lhgo.data.FirebaseError
+import io.github.muhatuf.lhgo.data.BAD_WORDS
+import io.github.muhatuf.lhgo.data.HIDE_AFTER_REPORTS
+import io.github.muhatuf.lhgo.i18n.t
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import io.github.muhatuf.lhgo.data.Story
 import io.github.muhatuf.lhgo.i18n.shortDate
 import io.github.muhatuf.lhgo.util.PARIS
@@ -107,5 +112,24 @@ fun communityError(e: Throwable?, fr: Boolean): String = when ((e as? FirebaseEr
     "NOT_SIGNED_IN", "INVALID_ID_TOKEN", "TOKEN_EXPIRED", "USER_NOT_FOUND" ->
         if (fr) "Session expirée : reconnectez-vous." else "Session expired: please sign in again."
     "PERMISSION_DENIED" -> if (fr) "Action refusée." else "Not allowed."
+    BAD_WORDS -> if (fr) "Ce texte contient un mot que LH GO n'accepte pas (insulte, propos haineux ou contenu sexuel). Merci de le reformuler."
+        else "This text contains a word LH GO doesn't accept (an insult, hate speech or sexual content). Please rephrase it."
     else -> if (fr) "Une erreur est survenue (${(e as FirebaseError).code})." else "Something went wrong (${(e as FirebaseError).code})."
+}
+
+/** Asks before reporting a post, and says what happens next. */
+@Composable
+fun ReportDialog(onReport: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Signaler cette publication ?", "Report this post?")) },
+        text = {
+            Text(t(
+                "Elle disparaît tout de suite pour vous. Au bout de $HIDE_AFTER_REPORTS signalements, elle est retirée pour tout le monde en attendant d'être vérifiée.",
+                "It disappears for you right away. After $HIDE_AFTER_REPORTS reports, it comes down for everyone until it has been checked.",
+            ))
+        },
+        confirmButton = { TextButton(onClick = onReport) { Text(t("Signaler", "Report")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Annuler", "Cancel")) } },
+    )
 }

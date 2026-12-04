@@ -11,6 +11,7 @@ Everything here is a one-time setup. After it, publishing a new version is
 | Android build (`android.yml`) | GitHub Actions, Ubuntu | Free |
 | iOS build (`ios.yml`) + `LHGO.ipa` to test on an iPhone | GitHub Actions, **macOS** | Free (public repo) — no Mac needed |
 | Community (accounts, posts, photos) | Firebase project `lhgo-stories` | Free Spark plan, no billing account |
+| Map | OpenFreeMap tiles (OpenStreetMap data), drawn by MapLibre | Free, no key, no account |
 
 After your first push, open the **Actions** tab on GitHub and run
 **City data → Run workflow** once, so the `data` branch exists. The app reads
@@ -34,8 +35,15 @@ everything from it.
    outgrows that: upgrade to Blaze, paste `firebase/storage.rules` in
    Storage → Rules, set `PHOTOS_IN_STORAGE = true` in `Community.kt`.
    Photos already posted keep working.
-5. Posts go live at once. To hide one: Firestore → `stories` → open the
-   document → set `isCurated` to `false`. Reports land in `reports`.
+5. **Moderation.** Posts go live at once, once their text passes a word
+   filter (slurs, hard insults, porn; the app and the rules share the list).
+   Anyone can report a post: it disappears for them, a note lands in
+   `reports` (with the post id and the time), and after **3 reports from
+   different people** the post sets itself to `isCurated = false`, which takes
+   it off every feed. Look now and then (Firestore → `stories`, filter
+   `isCurated == false`): delete the post, or put it back by setting
+   `isCurated` to `true` and emptying `reporters`. To take any post down
+   yourself, set its `isCurated` to `false`.
 6. For CI builds to include the community, add three repository secrets
    (GitHub → Settings → Secrets and variables → Actions):
    `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_BUCKET`
@@ -149,10 +157,13 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
    iPhone, install **TestFlight** from the App Store, sign in with that Apple
    ID, open the invitation e-mail or the TestFlight app, tap **Install**.
    Every new build you send shows up there.
-7. Review notes for Apple: posts go live at once; every post has Report and
-   Hide-author actions, and the owner hides reported posts (guideline 1.2).
-   Accounts can be deleted in the app (guideline 5.1.1(v)). Give Apple a
-   demo account (e-mail + password) so the reviewer can try posting.
+7. Review notes for Apple (guideline 1.2): posts go live at once after a
+   word filter that the server enforces too; every post has **Report** (three
+   reports take it down for everyone until reviewed) and **Hide this author**,
+   in the feed and in the full-screen viewer; **Pratique → Nous contacter**
+   is the contact link. Accounts can be deleted in the app (guideline
+   5.1.1(v)). Give Apple a demo account (e-mail + password) so the reviewer
+   can try posting.
 
 ## 4. Website and privacy policy
 
@@ -164,7 +175,12 @@ privacy policy at `/privacy.html` — use that URL in both stores.
 
 - [ ] Privacy policy live at the URL above.
 - [ ] Contact e-mail in both store listings (required for user content).
+- [ ] Paste the latest `firebase/firestore.rules` in the console (report
+      counting and the word filter need it; older rules just ignore them).
 - [ ] Test posting a story end to end once Firebase rules are in place.
-- [ ] Moderation beyond Report / Hide (posts are published at once).
+- [ ] Delete the test posts left in `stories`.
+- [ ] Map: OpenFreeMap asks whoever builds on it to be 18 or older, and may
+      stop without notice; if it ever does, change the style URLs in
+      `pipeline/build.py` (`APP_SETTINGS`) and the app follows.
 - [ ] Bump `versionCode`/`versionName` (Android) and `MARKETING_VERSION`
       (iOS `project.yml`) for every release.

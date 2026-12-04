@@ -34,7 +34,7 @@ SORTIR
 • Le Mode Escale pour les croisiéristes : un programme selon l'heure du retour à bord
 
 HAVRAIS
-• Les histoires et photos des habitants, relues avant publication
+• Les histoires et photos des habitants, avec signalement en un geste
 
 PRATIQUE
 • Les numéros d'urgence en un geste
@@ -56,7 +56,7 @@ MOVE — live LiA departures around you, a live map of buses, trams, stops and p
 
 GO OUT — the full agenda, the official heritage trails including Perret's UNESCO-listed centre, and Port of Call mode for cruise passengers.
 
-LOCALS — stories and photos from people who live here, reviewed before publication.
+LOCALS — stories and photos from people who live here, with one-tap reporting.
 
 ESSENTIALS — emergency numbers in one tap, the nearest defibrillator, toilets, park or playground.
 
@@ -75,5 +75,8 @@ Travel (primary) · Navigation / Maps & Navigation (secondary)
 - Support: https://github.com/muhatuf/L-/issues
 
 ## Content rating notes
-User-generated content: yes, moderated before publication, with report and
-hide-author actions. No violence, no gambling, no purchases, no ads.
+User-generated content: yes. Posts go live at once after an automatic word
+filter (slurs, hard insults, porn), checked again by the server. Every post can
+be reported (three reports take it down for everyone until it is reviewed) and
+its author hidden. Contact link in the app (Pratique → Nous contacter). No
+violence, no gambling, no purchases, no ads.
