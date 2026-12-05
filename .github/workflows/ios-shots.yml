@@ -2,10 +2,11 @@ name: iPhone screenshots
 
 # Runs the iPhone app in Apple's simulator on a GitHub Mac, opens each main
 # screen and saves App Store screenshots (6.9-inch iPhone, 1320 x 2868), in
-# French and in English, along with the app's console output. Everything
-# lands on the `store-shots` branch, readable without a GitHub login. It is
-# also the one place the iPhone app actually runs before it reaches a phone:
-# a crash fails the job.
+# French and in English, raw and with captions (tools/store_frames.py), along
+# with the app's console output. Everything lands on the `store-shots` branch,
+# readable without a GitHub login; its play/ folder (Google Play pictures,
+# made on a PC) is kept. See docs/store/README.md. It is also the one place
+# the iPhone app actually runs before it reaches a phone: a crash fails the job.
 #
 # Run it from the Actions tab ("Run workflow"). The Mac's clock is set to the
 # afternoon first (14:30 Paris by default), so the screens show buses running
@@ -130,11 +131,24 @@ jobs:
           sudo sntp -sS time.apple.com >/dev/null 2>&1 || true
           ls -la out/iphone-fr out/iphone-en out/logs
 
+      - name: Add the captions for the App Store
+        if: ${{ always() && steps.sim.outcome == 'success' }}
+        run: |
+          python3 -m venv .venv && .venv/bin/pip install --quiet pillow
+          for lang in fr en; do
+            if [ -d "out/iphone-$lang" ]; then
+              .venv/bin/python tools/store_frames.py frames "out/iphone-$lang" "out/appstore-$lang" appstore "$lang"
+            fi
+          done
+
       - name: Publish to the store-shots branch
         if: ${{ always() && steps.sim.outcome == 'success' }}
         env:
           CLOCK: "${{ inputs.clock || '14:30' }}"
         run: |
+          # Keep the Google Play pictures, which are made on a PC.
+          git clone -q --depth 1 --branch store-shots "https://github.com/${{ github.repository }}.git" prev || true
+          if [ -d prev/play ]; then cp -R prev/play out/; fi
           cd out
           # Belt and braces: no API key ever goes into a public branch.
           grep -rlE 'AIza[0-9A-Za-z_-]{20,}' . | while read -r f; do
@@ -142,7 +156,9 @@ jobs:
           done
           if grep -rqE 'AIza[0-9A-Za-z_-]{20,}' .; then rm -rf logs; echo "logs dropped: a key was in them" > problems-logs.txt; fi
           {
-            echo "# iPhone screenshots"
+            echo "# Store pictures"
+            echo
+            echo "What goes where: docs/store/README.md on master. iPhone folders from the run below."
             echo
             echo "Run ${{ github.run_id }}, $(cat ran-at.txt 2>/dev/null) Paris time (the app saw $CLOCK), commit ${GITHUB_SHA::7}."
             echo "Simulator: $(xcrun simctl list devices | grep '${{ steps.sim.outputs.udid }}' | sed -E 's/ \(.*//' | xargs)"

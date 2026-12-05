@@ -1,7 +1,8 @@
 # Publishing LH GO
 
 Everything here is a one-time setup. After it, publishing a new version is
-"push to master, click Run workflow".
+"push to master, click Run workflow". The short list of what is left to do,
+in order: [YOUR-TODO.md](YOUR-TODO.md).
 
 ## 0. What runs where
 
@@ -97,8 +98,10 @@ outside timer makes it dependable:
 4. In Play Console: create the app **LH GO**, package
    `io.github.muhatuf.lhgo`, upload the `.aab` to Internal testing first.
 5. Store listing: texts in `docs/store/listing.md`; icon
-   `docs/store/play-icon-512.png`; screenshots from the app; privacy policy
-   URL `https://muhatuf.github.io/L-/privacy.html` (see section 4).
+   `docs/store/play-icon-512.png`; feature graphic and phone screenshots
+   (French and English) in `play/` on the `store-shots` branch, see
+   `docs/store/README.md`; privacy policy URL
+   `https://muhatuf.github.io/L-/privacy.html` (see section 4).
 6. Data safety form: location (approximate & precise, not stored, used for
    "near you"); email address and name (only for members, to sign in and
    show their profile); photos and posts (user content, public); user IDs
@@ -170,9 +173,16 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
    rules, which have zero tolerance for objectionable content and abusive
    users (`/terms.html`, also linked from the post screen and Pratique).
    Accounts can be deleted in the app (guideline 5.1.1(v)). Give Apple a demo account (e-mail + password) so the reviewer
-   can try posting. "Add to my calendar" (on an event) uses Apple's own
+   can try posting. Background App Refresh (`UIBackgroundModes: fetch`) is
+   only for the opt-in alerts in Pratique: the app checks public data now
+   and then and posts local notifications; there is no push server. "Add to my calendar" (on an event) uses Apple's own
    event editor (EventKitUI): from iOS 17 it needs no calendar access, the
    app never asks for any, and the button is hidden on iOS 15 and 16.
+
+8. Screenshots: `appstore-fr/` and `appstore-en/` on the `store-shots`
+   branch, for the **iPhone 6.9" Display** slot (App Store Connect scales
+   them for smaller iPhones). Actions → **iPhone screenshots** makes them
+   again; see `docs/store/README.md`.
 
 ## 4. Website and privacy policy
 
