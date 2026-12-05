@@ -102,12 +102,14 @@ outside timer makes it dependable:
    (French and English) in `play/` on the `store-shots` branch, see
    `docs/store/README.md`; privacy policy URL
    `https://muhatuf.github.io/L-/privacy.html` (see section 4).
-6. Data safety form: location (approximate & precise, not stored, used for
-   "near you"); email address and name (only for members, to sign in and
-   show their profile); photos and posts (user content, public); user IDs
-   (likes). No ads, no tracking. Accounts can be deleted in the app; the form
-   also wants a web link for deletion requests: the privacy page explains how,
-   plus your contact e-mail.
+6. Data safety form and content rating: every answer is written out in
+   `docs/store/privacy-answers.md`. Contact e-mail: contact@zolamir.com.
+   Deletion link: `https://muhatuf.github.io/L-/privacy.html#delete`.
+7. Going public: with a **personal** developer account, Google first wants a
+   closed test with at least 12 testers opted in for 14 days in a row, then
+   an application for production access
+   ([Google's page](https://support.google.com/googleplay/android-developer/answer/14151465)).
+   Start that closed test early.
 
 ## 3. iPhone
 
@@ -168,10 +170,11 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
    word filter that the server enforces too; every post has **Report** (three
    reports take it down for everyone until reviewed) and **Hide this author**,
    in the feed and in the full-screen viewer, and every member's page has
-   **Report this profile** and **Hide this author**; **Pratique → Nous contacter**
-   is the contact link. Creating an account means ticking the community
-   rules, which have zero tolerance for objectionable content and abusive
-   users (`/terms.html`, also linked from the post screen and Pratique).
+   **Report this profile** and **Hide this author**; **Pratique → Nous écrire**
+   opens an e-mail to contact@zolamir.com, also shown as text. Creating an
+   account means ticking "I am 15 or older and accept the terms of use and
+   community rules", which have zero tolerance for objectionable content and
+   abusive users (`/terms.html`, also linked from the post screen and Pratique).
    Accounts can be deleted in the app (guideline 5.1.1(v)). Give Apple a demo account (e-mail + password) so the reviewer
    can try posting. Background App Refresh (`UIBackgroundModes: fetch`) is
    only for the opt-in alerts in Pratique: the app checks public data now
@@ -188,24 +191,31 @@ ID (`io.github.muhatuf.lhgo.sideload`), so it never takes the App Store one.
 
 Repo **Settings → Pages → Source: GitHub Actions**, once. The **Website**
 workflow then publishes `docs/site/` to https://muhatuf.github.io/L-/ with the
-privacy policy at `/privacy.html` — use that URL in both stores — and the
-community rules at `/terms.html`, which the app links to.
+privacy policy at `/privacy.html` — use that URL in both stores — the terms
+of use and community rules at `/terms.html`, and the legal notice
+(mentions légales: publisher, hosts, credits) at `/legal.html`; the app links
+to all three.
 
 ## 5. Before the first public release
 
-- [ ] Privacy policy and community rules live at the URLs above.
-- [ ] The rules promise that reports are reviewed within 24 hours (Apple
+The owner's own list, in order, is [YOUR-TODO.md](YOUR-TODO.md).
+
+- [x] Privacy policy, terms of use and legal notice live at the URLs above,
+      with the publisher (TOUFIK Mohammed) and contact@zolamir.com.
+- [x] Latest `firebase/firestore.rules` published in the console (report
+      counting, profile reports and the server-side word filter need it).
+      Paste it again whenever that file changes.
+- [x] Test posts deleted (with the whole `stories` collection, which the first
+      post creates again).
+- [x] Map: OpenFreeMap asks whoever builds on it to be 18 or older (the owner
+      is).
+- [ ] Contact e-mail contact@zolamir.com in both store listings (required for
+      user content).
+- [ ] The terms promise that reports are reviewed within 24 hours (Apple
       expects it): check `reports` in the Firestore console every day, or
-      change that sentence in `docs/site/terms.html`.
-- [ ] Contact e-mail in both store listings (required for user content).
-- [ ] Paste the latest `firebase/firestore.rules` in the console and
-      Publish. Report counting, profile reports and the server-side word
-      filter need it: older rules refuse those writes (the app carries on,
-      but reports would not add up and nothing would come down).
-- [ ] Test posting a story end to end once Firebase rules are in place.
-- [ ] Delete the test posts left in `stories`.
-- [ ] Map: OpenFreeMap asks whoever builds on it to be 18 or older, and may
-      stop without notice; if it ever does, change the style URLs in
-      `pipeline/build.py` (`APP_SETTINGS`) and the app follows.
+      change that sentence in `docs/site/terms.html`. When a post or account
+      is removed, e-mail the author the reason (also promised there).
+- [ ] Map: OpenFreeMap may stop without notice; if it ever does, change the
+      style URLs in `pipeline/build.py` (`APP_SETTINGS`) and the app follows.
 - [ ] Bump `versionCode`/`versionName` (Android) and `MARKETING_VERSION`
       (iOS `project.yml`) for every release.

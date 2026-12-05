@@ -45,10 +45,14 @@ import io.github.muhatuf.lhgo.ui.stories.communityError
 import kotlinx.coroutines.launch
 
 const val PRIVACY_URL = "https://muhatuf.github.io/L-/privacy.html"
-/** The community rules everyone accepts when creating an account (App Store guideline 1.2). */
+/** The terms of use and community rules everyone accepts when creating an account (App Store guideline 1.2). */
 const val TERMS_URL = "https://muhatuf.github.io/L-/terms.html"
-/** Where anyone can reach us: questions, problems, a post to take down. */
-const val SUPPORT_URL = "https://github.com/muhatuf/L-/issues"
+/** The legal notice: who publishes LH GO and who hosts it. */
+const val LEGAL_URL = "https://muhatuf.github.io/L-/legal.html"
+/** Where anyone can reach us: questions, problems, a post to take down, data requests. */
+const val CONTACT_EMAIL = "contact@zolamir.com"
+/** A new e-mail to [CONTACT_EMAIL]. Opening it fails on a phone without a mail app: show the address too. */
+const val SUPPORT_URL = "mailto:$CONTACT_EMAIL?subject=LH%20GO"
 
 /** Create an account or sign in, with email and password. */
 @Composable
@@ -111,12 +115,12 @@ fun AccountForm(intro: String?, onDone: () -> Unit) {
             ) {
                 Checkbox(accepted, onCheckedChange = null, Modifier.padding(12.dp), enabled = !busy)
                 Text(
-                    t("J'accepte les règles de la communauté : aucun contenu injurieux, haineux, violent ou sexuel n'est toléré, et les comptes qui ne les respectent pas sont supprimés.",
-                      "I accept the community rules: no abusive, hateful, violent or sexual content is tolerated, and accounts that break them are deleted."),
+                    t("J'ai 15 ans ou plus et j'accepte les conditions d'utilisation et les règles de la communauté : aucun contenu injurieux, haineux, violent ou sexuel n'est toléré, et les comptes qui ne les respectent pas sont supprimés.",
+                      "I am 15 or older and accept the terms of use and community rules: no abusive, hateful, violent or sexual content is tolerated, and accounts that break them are deleted."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            TextButton(onClick = { uri.openUri(TERMS_URL) }) { Text(t("Lire les règles", "Read the rules")) }
+            TextButton(onClick = { uri.openUri(TERMS_URL) }) { Text(t("Lire les conditions", "Read the terms")) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
@@ -151,8 +155,8 @@ fun AccountForm(intro: String?, onDone: () -> Unit) {
             enabled = emailOk && !busy,
         ) { Text(t("Mot de passe oublié ?", "Forgot password?")) }
         Text(
-            t("Votre e-mail sert uniquement à vous connecter : il n'est jamais affiché. Votre prénom, votre photo de profil et vos publications sont publics. Vous pouvez supprimer votre compte à tout moment.",
-              "Your email is only used to sign in and is never shown. Your name, profile photo and posts are public. You can delete your account at any time."),
+            t("Votre e-mail sert à vous connecter, et à vous écrire seulement si la modération concerne votre compte : il n'est jamais affiché. Votre prénom, votre photo de profil et vos publications sont publics. Vous pouvez supprimer votre compte à tout moment.",
+              "Your email is used to sign in, and to write to you only if moderation concerns your account: it is never shown. Your name, profile photo and posts are public. You can delete your account at any time."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(onClick = { uri.openUri(PRIVACY_URL) }) { Text(t("Politique de confidentialité", "Privacy policy")) }

@@ -54,6 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.selection.SelectionContainer
+import io.github.muhatuf.lhgo.ui.account.CONTACT_EMAIL
+import io.github.muhatuf.lhgo.ui.account.LEGAL_URL
 import io.github.muhatuf.lhgo.ui.account.PRIVACY_URL
 import io.github.muhatuf.lhgo.ui.account.SUPPORT_URL
 import io.github.muhatuf.lhgo.ui.account.TERMS_URL
@@ -281,14 +284,20 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
                     Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                 }
-                Text(t("LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA.",
-                       "LH GO is an independent project, not affiliated with the City of Le Havre or LiA."),
+                Text(t("LH GO est un projet indépendant, édité par TOUFIK Mohammed, non affilié à la Ville du Havre ni à LiA.",
+                       "LH GO is an independent project, published by TOUFIK Mohammed, not affiliated with the City of Le Havre or LiA."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The address in plain text too: copyable, and the only way in on a phone without a mail app.
+                SelectionContainer {
+                    Text(t("Contact : $CONTACT_EMAIL", "Contact: $CONTACT_EMAIL"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("LH GO 2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { uri.openUri(SUPPORT_URL) }) { Text(t("Nous contacter", "Contact us")) }
-                    TextButton(onClick = { uri.openUri(TERMS_URL) }) { Text(t("Règles", "Rules")) }
+                    TextButton(onClick = { runCatching { uri.openUri(SUPPORT_URL) } }) { Text(t("Nous écrire", "Email us")) }
+                    TextButton(onClick = { uri.openUri(TERMS_URL) }) { Text(t("Conditions", "Terms")) }
                     TextButton(onClick = { uri.openUri(PRIVACY_URL) }) { Text(t("Confidentialité", "Privacy")) }
+                    TextButton(onClick = { uri.openUri(LEGAL_URL) }) { Text(t("Mentions légales", "Legal notice")) }
                 }
             }
         }

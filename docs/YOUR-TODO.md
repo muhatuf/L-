@@ -5,55 +5,90 @@ done. What remains needs you. The steps are written out in
 [PUBLISHING.md](PUBLISHING.md); this page is the order to do them in.
 Tick as you go.
 
-## Free, 15 minutes, any time
+## Done (5 December 2026)
 
-- [ ] **Paste the latest Firestore rules.** Firebase console → lhgo-stories →
-      Firestore Database → Rules → paste `firebase/firestore.rules` → Publish.
-      Until then, reports don't add up and nothing gets taken down.
-      ([PUBLISHING 1.2](PUBLISHING.md#1-firebase-community-accounts-posts-photos))
-- [ ] **Delete the test post** "Test LH GO - a supprimer": Firestore →
-      `stories` → that document → Delete.
-- [ ] *Optional:* **an outside timer for the city data**, so events and fuel
-      prices are never hours old (GitHub's own timer is unreliable).
+- [x] Latest Firestore rules published. Nothing to paste again: if
+      `firebase/firestore.rules` ever changes in a later update, you will be
+      told exactly what changed.
+- [x] Test posts gone. You deleted the whole `stories` collection: that's
+      fine. Firestore creates it again with the first post, and the app's
+      feed query and its index still answer normally (checked).
+- [x] Publisher (TOUFIK Mohammed) and contact e-mail (contact@zolamir.com) in
+      the app (Pratique → Données et crédits), on the website (privacy policy,
+      terms of use, legal notice) and in the store texts.
+- [x] OpenFreeMap (the map) asks builders to be 18 or older: you are.
+
+## Optional, free, any time
+
+- [ ] **An outside timer for the city data**, so events and fuel prices are
+      never hours old (GitHub's own timer is unreliable).
       ([PUBLISHING 1, "Keep the city data on time"](PUBLISHING.md#keep-the-city-data-on-time-optional-10-minutes))
-- [ ] *Optional:* **try the iPhone app** on your phone for free with
-      Sideloadly. ([PUBLISHING 3a](PUBLISHING.md#3a-test-on-your-iphone-for-free-no-apple-developer-account))
+- [ ] **Try the iPhone app on your own iPhone** with Sideloadly, from a
+      Windows PC. Two downloads:
+      1. **Sideloadly**: https://sideloadly.io → Download for Windows. The
+         same page links to **iTunes** and **iCloud** from Apple's website,
+         which it needs (not the Microsoft Store versions).
+      2. **The app file, `LHGO.ipa`**: sign in to GitHub, open
+         https://github.com/muhatuf/L-/actions/workflows/ios.yml, click the
+         newest run with a green tick, scroll down to **Artifacts**, click
+         **LHGO-iphone** and unzip it. Each file stays there 30 days; if the
+         list is empty, click **Run workflow** on that page and wait about
+         20 minutes.
 
-## Three decisions
+      Then follow [PUBLISHING 3a](PUBLISHING.md#3a-test-on-your-iphone-for-free-no-apple-developer-account)
+      (cable, Trust, Developer Mode). It works 7 days, then install again.
 
-- [ ] **A contact e-mail** for both store listings (required when people can
-      post). It's public: a separate address just for LH GO is a good idea.
-      Tell me which one and I'll put it on the privacy page and in the app.
-- [ ] **Reports within 24 hours.** The community rules promise it (Apple
-      expects it). Either look at Firestore → `reports` every day, or ask me
-      to soften that sentence.
-- [ ] **OpenFreeMap** (the map) asks that whoever builds on it is 18 or older.
-      If you're not, tell me and I'll switch maps.
-
-## Google Play ($25, once)
+## Google Play, later ($25, once)
 
 - [ ] Developer account, upload key, signed bundle, the app in Play Console.
       ([PUBLISHING 2](PUBLISHING.md#2-google-play))
-- [ ] Store listing: texts in [store/listing.md](store/listing.md); icon,
-      feature graphic and screenshots on the `store-shots` branch
-      ([store/README.md](store/README.md)).
-- [ ] Data safety form ([PUBLISHING 2.6](PUBLISHING.md#2-google-play)) and the
-      content rating questionnaire.
+- [ ] **Plan 12 testers.** With a personal developer account, Google lets
+      the app go public only after a closed test with at least 12 people
+      (Android phones, Google accounts) who stay opted in for 14 days in a
+      row; then you apply for production access.
+- [ ] Store listing: texts, URLs and contact e-mail in
+      [store/listing.md](store/listing.md); icon, feature graphic and
+      screenshots on the `store-shots` branch ([store/README.md](store/README.md)).
+- [ ] Data safety form and content rating questionnaire: the answers are
+      written out in [store/privacy-answers.md](store/privacy-answers.md).
 
-## App Store ($99 a year)
+## App Store, later ($99 a year)
 
 - [ ] Apple Developer Program, the app in App Store Connect, the API key and
       the four secrets; then Actions → iOS → Run workflow with **testflight**
       ticked, and try it with TestFlight. ([PUBLISHING 3b](PUBLISHING.md#3b-testflight-and-the-app-store-99year))
 - [ ] Store listing: same texts; screenshots from the `store-shots` branch
       (`appstore-fr`, `appstore-en`).
-- [ ] App Privacy answers: e-mail address, name, photos and posts, all
-      linked to the member, used for app functionality only, no tracking
-      (the same list as `iosApp/PrivacyInfo.xcprivacy`).
+- [ ] App Privacy and age rating answers: [store/privacy-answers.md](store/privacy-answers.md).
 - [ ] A demo account (e-mail + password) and the review notes for Apple
       ([PUBLISHING 3b.7](PUBLISHING.md#3b-testflight-and-the-app-store-99year)).
 - [ ] Then tell me: **the iPhone home-screen widget** needs the paid account
       (App Groups), and I'll build it.
+
+## Both stores: the "trader" question (EU law)
+
+Both stores ask every developer whether they are a **trader** under the EU
+Digital Services Act; Apple removes apps from its EU stores until it's
+answered. A trader acts for their trade, business or profession (selling
+the app, in-app purchases, ads, or publishing as a company). If you answer
+"trader", the store shows your address, phone number and e-mail on the
+app's page in the EU. Your call when you create the accounts.
+
+If you publish LH GO as a business (company or micro-entrepreneur) rather
+than as a private person, the legal notice on the website must also show the
+business name, address, phone number and SIRET: send them and they get added.
+
+## Once the app is public
+
+- [ ] **Reports within 24 hours.** The terms promise it (Apple expects it):
+      look at Firestore → `reports` every day, and delete each note once
+      handled (the privacy policy keeps them a year at most).
+- [ ] **When you remove a post or an account**, e-mail its author the reason
+      (the terms promise it; EU law requires it). Their address: Firebase
+      console → Authentication → search the post's `uid` (for a reported
+      profile, the report's `userId`).
+- [ ] **Answer contact@zolamir.com**: data requests within one month, account
+      deletions asked by e-mail within one month (the privacy policy says so).
 
 ## Just before release
 

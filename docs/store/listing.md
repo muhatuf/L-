@@ -46,7 +46,7 @@ PRATIQUE
 • Les numéros d'urgence en un geste
 • Le défibrillateur, les toilettes, le parc ou l'aire de jeux le plus proche
 
-Sans compte, sans publicité, sans pistage. En français et en anglais.
+Sans publicité, sans pistage, et sans compte (sauf pour publier vos photos). En français et en anglais.
 
 LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA. Données ouvertes : LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme Le Havre Étretat. Cartes © contributeurs OpenStreetMap, via OpenFreeMap.
 
@@ -66,7 +66,7 @@ LOCALS — stories and photos from people who live here, with one-tap reporting.
 
 ESSENTIALS — emergency numbers in one tap, the nearest defibrillator, toilets, park or playground.
 
-No account, no ads, no tracking. French and English.
+No ads, no tracking, and no account needed (except to post your photos). French and English.
 
 LH GO is independent and not affiliated with the City of Le Havre or LiA.
 
@@ -79,8 +79,16 @@ Travel (primary) · Navigation / Maps & Navigation (secondary)
 ## URLs
 - Privacy policy: https://muhatuf.github.io/L-/privacy.html
 - Marketing URL (App Store, optional): https://muhatuf.github.io/L-/
-- Support: https://github.com/muhatuf/L-/issues
-- Community rules (terms): https://muhatuf.github.io/L-/terms.html
+- Support URL (App Store asks for a web page): https://muhatuf.github.io/L-/ (it shows the contact e-mail)
+- Support / contact e-mail (Google Play, App Store review): contact@zolamir.com
+- Terms of use and community rules: https://muhatuf.github.io/L-/terms.html
+- Legal notice (mentions légales): https://muhatuf.github.io/L-/legal.html
+- Account deletion page (Google Play asks for one): https://muhatuf.github.io/L-/privacy.html#delete
+
+## Publisher
+- Name shown on the stores: TOUFIK Mohammed (it comes from the developer account)
+- Copyright (App Store): © 2026 TOUFIK Mohammed
+- Store privacy answers: `docs/store/privacy-answers.md`
 
 ## Pictures
 Icon, feature graphic and screenshots: see `docs/store/README.md` (they are
@@ -91,5 +99,6 @@ User-generated content: yes. Creating an account means accepting community
 rules with zero tolerance for objectionable content. Posts go live at once after an automatic word
 filter (slurs, hard insults, porn), checked again by the server. Every post can
 be reported (three reports take it down for everyone until it is reviewed) and
-its author hidden. Contact link in the app (Pratique → Nous contacter). No
-violence, no gambling, no purchases, no ads.
+its author hidden. Reports are reviewed within 24 hours. Contact in the app
+(Pratique → Nous écrire, contact@zolamir.com). Accounts are for people aged 15
+and over. No violence, no gambling, no purchases, no ads.
