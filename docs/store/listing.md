@@ -9,6 +9,10 @@ Ready to paste into Google Play Console and App Store Connect.
 - FR: Bus, météo, marées, sorties : Le Havre en direct.  (≤ 80 Play / ≤ 30 App Store → « Le Havre, en direct »)
 - EN: Buses, weather, tides, events: Le Havre, live.
 
+## Promotional text (App Store, 170 chars, can change any time)
+- FR: Les bus en temps réel, la pluie qui arrive, les marées, l'Indice Plage et tout l'agenda du Havre. Sans publicité, sans pistage.
+- EN: Live buses, rain on its way, the tides, the Beach Index and everything on in Le Havre. No ads, no tracking.
+
 ## Full description — FR
 
 Le Havre, en un coup d'œil.
@@ -73,9 +77,14 @@ le havre,bus,tram,lia,marée,météo,plage,agenda,sortir,normandie,croisière,fe
 Travel (primary) · Navigation / Maps & Navigation (secondary)
 
 ## URLs
-- Privacy policy: https://muhatuf.github.io/L-/privacy.html  (after enabling Pages)
+- Privacy policy: https://muhatuf.github.io/L-/privacy.html
+- Marketing URL (App Store, optional): https://muhatuf.github.io/L-/
 - Support: https://github.com/muhatuf/L-/issues
 - Community rules (terms): https://muhatuf.github.io/L-/terms.html
+
+## Pictures
+Icon, feature graphic and screenshots: see `docs/store/README.md` (they are
+on the `store-shots` branch).
 
 ## Content rating notes
 User-generated content: yes. Creating an account means accepting community
