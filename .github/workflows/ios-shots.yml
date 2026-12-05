@@ -68,6 +68,13 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          # French region and a 24-hour clock for the whole phone (the status bar
+          # reads them at boot), then boot again.
+          xcrun simctl spawn "$UDID" defaults write -g AppleLocale fr_FR || true
+          xcrun simctl spawn "$UDID" defaults write -g AppleICUForce24HourTime -bool true || true
+          xcrun simctl shutdown "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
 
       - name: Install the app and set the scene
         env:
@@ -93,8 +100,12 @@ jobs:
         run: |
           mkdir -p out/logs
           TZ=Europe/Paris date '+%Y-%m-%d %H:%M' > out/ran-at.txt
-          # The afternoon, today, in Paris (the simulator runs on the Mac's clock).
-          sudo env TZ=Europe/Paris date "$(TZ=Europe/Paris date +%m%d)$(echo "$CLOCK" | tr -d :)" >/dev/null || true
+          # The afternoon in Paris (the simulator runs on the Mac's clock), always
+          # ahead of the real time: moved back, the city data published since would
+          # look as if it came from the future. So today if still to come, else tomorrow.
+          WANT=$(echo "$CLOCK" | tr -d :)
+          if [ "$(TZ=Europe/Paris date +%H%M)" -lt "$WANT" ]; then SHIFT=+0d; else SHIFT=+1d; fi
+          sudo env TZ=Europe/Paris date "$(TZ=Europe/Paris date -v$SHIFT +%m%d)$WANT$(TZ=Europe/Paris date -v$SHIFT +%Y)" >/dev/null || true
           echo "The app sees: $(TZ=Europe/Paris date)"
           launch() {  # language, name, screen ("" = Now), seconds to wait
             xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
