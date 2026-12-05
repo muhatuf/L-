@@ -69,7 +69,9 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
 
       - name: Install the app and set the scene
-        env: { UDID: '${{ steps.sim.outputs.udid }}' }
+        env:
+          UDID: '${{ steps.sim.outputs.udid }}'
+          CLOCK: "${{ inputs.clock || '14:30' }}"
         run: |
           APP=build/dd/Build/Products/Debug-iphonesimulator/LHGO.app
           xcrun simctl install "$UDID" "$APP"
@@ -78,8 +80,8 @@ jobs:
           # Standing by Le Havre town hall, location allowed: the screens show what is near.
           xcrun simctl privacy "$UDID" grant location "$BID" || true
           xcrun simctl location "$UDID" set 49.4938,0.1077 || true
-          # A clean status bar, as on Apple's own screenshots.
-          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active \
+          # A clean status bar showing the time the app sees.
+          xcrun simctl status_bar "$UDID" override --time "$CLOCK" --dataNetwork wifi --wifiMode active \
             --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" \
             --batteryState charged --batteryLevel 100 || true
 
@@ -89,6 +91,7 @@ jobs:
           CLOCK: "${{ inputs.clock || '14:30' }}"
         run: |
           mkdir -p out/logs
+          TZ=Europe/Paris date '+%Y-%m-%d %H:%M' > out/ran-at.txt
           # The afternoon, today, in Paris (the simulator runs on the Mac's clock).
           sudo env TZ=Europe/Paris date "$(TZ=Europe/Paris date +%m%d)$(echo "$CLOCK" | tr -d :)" >/dev/null || true
           echo "The app sees: $(TZ=Europe/Paris date)"
@@ -103,15 +106,19 @@ jobs:
           # First launch: it fetches and caches the city data.
           launch fr first-launch "" 75
           alive || echo "The app closed during its first launch." >> out/problems.txt
+          # Opening the stops and the map once fills their caches before the pictures.
+          launch fr warm-move move 45
+          launch fr warm-map map:see 30
           for lang in fr en; do
             mkdir -p "out/iphone-$lang"
             n=1
-            for screen in now move discover explore essentials map tides evening; do
-              launch "$lang" "$screen" "$screen" 25
+            for screen in now move discover explore essentials map:see tides evening; do
+              name=${screen%%:*}
+              launch "$lang" "$name" "$screen" 25
               if alive; then
-                xcrun simctl io "$UDID" screenshot "out/iphone-$lang/$n-$screen.png"
+                xcrun simctl io "$UDID" screenshot "out/iphone-$lang/$n-$name.png"
               else
-                echo "The app closed on the '$screen' screen ($lang)." >> out/problems.txt
+                echo "The app closed on the '$name' screen ($lang)." >> out/problems.txt
               fi
               n=$((n+1))
             done
@@ -125,6 +132,8 @@ jobs:
 
       - name: Publish to the store-shots branch
         if: ${{ always() && steps.sim.outcome == 'success' }}
+        env:
+          CLOCK: "${{ inputs.clock || '14:30' }}"
         run: |
           cd out
           # Belt and braces: no API key ever goes into a public branch.
@@ -135,7 +144,7 @@ jobs:
           {
             echo "# iPhone screenshots"
             echo
-            echo "Run ${{ github.run_id }}, $(date '+%Y-%m-%d %H:%M') Paris time, commit ${GITHUB_SHA::7}."
+            echo "Run ${{ github.run_id }}, $(cat ran-at.txt 2>/dev/null) Paris time (the app saw $CLOCK), commit ${GITHUB_SHA::7}."
             echo "Simulator: $(xcrun simctl list devices | grep '${{ steps.sim.outputs.udid }}' | sed -E 's/ \(.*//' | xargs)"
             if [ -f problems.txt ]; then echo; echo "Problems:"; echo; sed 's/^/- /' problems.txt; else echo; echo "No crash."; fi
           } > README.md

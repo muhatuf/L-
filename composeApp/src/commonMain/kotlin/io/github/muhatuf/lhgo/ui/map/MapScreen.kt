@@ -146,7 +146,11 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
             }
             if (layer == "transit") {
                 Text(
-                    t("${vehicles.size} véhicules en circulation", "${vehicles.size} vehicles running"),
+                    when (val n = vehicles.size) {
+                        0 -> t("Aucun véhicule en circulation", "No vehicles running")
+                        1 -> t("1 véhicule en circulation", "1 vehicle running")
+                        else -> t("$n véhicules en circulation", "$n vehicles running")
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = .9f), MaterialTheme.shapes.small)

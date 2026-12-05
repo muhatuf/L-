@@ -68,8 +68,8 @@ private sealed interface Detail {
 
 /**
  * [start] opens the app on another screen than Now: a tab ("move", "discover",
- * "explore", "essentials") or a page ("map", "tides", "evening"). Only the
- * store screenshots use it (docs/store/README.md).
+ * "explore", "essentials") or a page ("map", "map:<layer>", "tides",
+ * "evening"). Only the store screenshots use it (docs/store/README.md).
  */
 @Composable
 fun App(start: String? = null) {
@@ -94,10 +94,11 @@ fun App(start: String? = null) {
             var exploreTab by remember { mutableIntStateOf(0) }
             val stack = remember {
                 mutableStateListOf<Detail>().apply {
-                    when (start) {
-                        "map" -> add(Detail.MapPage("transit"))
-                        "tides" -> add(Detail.Tides)
-                        "evening" -> add(Detail.Evening)
+                    when {
+                        start == "map" -> add(Detail.MapPage("transit"))
+                        start?.startsWith("map:") == true -> add(Detail.MapPage(start.removePrefix("map:")))
+                        start == "tides" -> add(Detail.Tides)
+                        start == "evening" -> add(Detail.Evening)
                     }
                 }
             }
