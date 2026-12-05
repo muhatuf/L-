@@ -6,8 +6,9 @@ events you can add to your calendar, heritage walks with a badge for each,
 the locals' photo of the day, fuel prices and the essentials around you.
 Android and iOS from one Kotlin codebase.
 
-See [`docs/VISION.md`](docs/VISION.md) for the product and
-[`docs/PUBLISHING.md`](docs/PUBLISHING.md) to ship it.
+See [`docs/VISION.md`](docs/VISION.md) for the product,
+[`docs/PUBLISHING.md`](docs/PUBLISHING.md) to ship it and
+[`docs/YOUR-TODO.md`](docs/YOUR-TODO.md) for what is left before release.
 
 ## Layout
 
@@ -16,7 +17,8 @@ See [`docs/VISION.md`](docs/VISION.md) for the product and
 | `composeApp/` | The app — Kotlin Multiplatform + Compose Multiplatform |
 | `iosApp/` | iOS wrapper; the Xcode project is generated with XcodeGen |
 | `pipeline/` | Python data pipeline, published to the `data` branch twice an hour |
-| `.github/workflows/` | City data (twice an hour), Android APK, iOS build, iPhone `.ipa` + TestFlight |
+| `.github/workflows/` | City data (twice an hour), Android APK, iOS build, iPhone `.ipa` + TestFlight, iPhone screenshots (runs the app in Apple's simulator) |
+| `tools/` | Live preview script; `store_frames.py` for the store pictures (`docs/store/README.md`) |
 | `firebase/` | Firestore and Storage security rules, and their emulator tests (`rules_test.py`) |
 | `legacy-android-app/` | The original 2025 Views app, kept for reference |
 
