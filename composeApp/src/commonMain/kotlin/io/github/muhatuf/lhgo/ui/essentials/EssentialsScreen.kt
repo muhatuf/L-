@@ -279,9 +279,9 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
         item { SectionTitle(t("Données et crédits", "Data & credits")) }
         item {
             LCard {
-                Credits.forEach { (name, what) ->
-                    Text(name, style = MaterialTheme.typography.titleSmall)
-                    Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Credits.forEach { c ->
+                    Text(t(c.name, c.nameEn), style = MaterialTheme.typography.titleSmall)
+                    Text(t(c.what, c.whatEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                 }
                 Text(t("LH GO est un projet indépendant, édité par TOUFIK Mohammed, non affilié à la Ville du Havre ni à LiA.",
@@ -304,16 +304,28 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
     }
 }
 
+/** Where the data comes from and under which licence, in French and in English. */
+private class Credit(val name: String, val what: String, val nameEn: String, val whatEn: String)
+
 private val Credits = listOf(
-    "Open-Meteo" to "Météo, mer, qualité de l'air — CC BY 4.0 · open-meteo.com",
-    "LiA / Le Havre Seine Métropole" to "Réseau et temps réel (GTFS, GTFS-RT) — ODbL",
-    "Ville du Havre, Le Havre Seine Métropole" to "Équipements, patrimoine, stationnement — Licence Ouverte",
-    "Voi" to "Vélos et trottinettes en libre-service (GBFS)",
-    "Brittany Ferries" to "Horaires des traversées (GTFS, transport.data.gouv.fr)",
-    "Ministère de l'Économie" to "Prix des carburants — Licence Ouverte",
-    "Office de Tourisme Le Havre Étretat" to "Agenda des événements · lehavre-etretat-tourisme.com",
-    "OpenStreetMap" to "Carte et lieux — © contributeurs OpenStreetMap, ODbL · openstreetmap.org/copyright",
-    "OpenFreeMap · MapLibre" to "Fond de carte (tuiles OpenMapTiles) et son affichage — openfreemap.org · maplibre.org",
+    Credit("Open-Meteo", "Météo, mer, qualité de l'air — CC BY 4.0 · open-meteo.com",
+        "Open-Meteo", "Weather, sea, air quality — CC BY 4.0 · open-meteo.com"),
+    Credit("LiA / Le Havre Seine Métropole", "Réseau et temps réel (GTFS, GTFS-RT) — ODbL",
+        "LiA / Le Havre Seine Métropole", "Network and real time (GTFS, GTFS-RT) — ODbL"),
+    Credit("Ville du Havre, Le Havre Seine Métropole", "Équipements, patrimoine, stationnement — Licence Ouverte",
+        "City of Le Havre, Le Havre Seine Métropole", "Facilities, heritage, parking — Licence Ouverte (open licence)"),
+    Credit("Voi", "Vélos et trottinettes en libre-service (GBFS)",
+        "Voi", "Shared bikes and scooters (GBFS)"),
+    Credit("Brittany Ferries", "Horaires des traversées (GTFS, transport.data.gouv.fr)",
+        "Brittany Ferries", "Crossing timetables (GTFS, transport.data.gouv.fr)"),
+    Credit("Ministère de l'Économie", "Prix des carburants — Licence Ouverte",
+        "French Ministry of the Economy", "Fuel prices — Licence Ouverte (open licence)"),
+    Credit("Office de Tourisme Le Havre Étretat", "Agenda des événements · lehavre-etretat-tourisme.com",
+        "Le Havre Étretat Tourist Office", "What's on · lehavre-etretat-tourisme.com"),
+    Credit("OpenStreetMap", "Carte et lieux — © contributeurs OpenStreetMap, ODbL · openstreetmap.org/copyright",
+        "OpenStreetMap", "Map and places — © OpenStreetMap contributors, ODbL · openstreetmap.org/copyright"),
+    Credit("OpenFreeMap · MapLibre", "Fond de carte (tuiles OpenMapTiles) et son affichage — openfreemap.org · maplibre.org",
+        "OpenFreeMap · MapLibre", "Base map (OpenMapTiles tiles) and how it is drawn — openfreemap.org · maplibre.org"),
 )
 
 @Composable
