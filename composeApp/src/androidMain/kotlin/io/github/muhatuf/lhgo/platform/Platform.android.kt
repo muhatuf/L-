@@ -82,7 +82,7 @@ actual fun mapsSearchUrl(query: String): String =
 
 actual fun deviceLanguageIsFrench(): Boolean = Locale.getDefault().language == "fr"
 
-private fun hasPermission(ctx: Context) =
+internal fun hasPermission(ctx: Context) =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 

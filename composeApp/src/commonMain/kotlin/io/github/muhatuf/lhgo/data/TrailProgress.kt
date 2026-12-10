@@ -62,9 +62,12 @@ object TrailProgress {
 /** A stop's lasting name: its trail and step number, which survive the city reordering its data. */
 fun stopKey(p: Place): String {
     val trail = p.extra?.get("trail")?.toString()?.trim('"')
-    val step = p.extra?.get("step")?.toString()?.trim('"')?.filter { it.isDigit() }?.toIntOrNull()
+    val step = stepOf(p)
     return if (trail != null && step != null) "$trail:$step" else p.id
 }
+
+/** A trail stop's step number ("01" → 1), or null for other places. */
+fun stepOf(p: Place): Int? = p.extra?.get("step")?.toString()?.trim('"')?.filter { it.isDigit() }?.toIntOrNull()
 
 /** The stops of [stops] (by key) already ticked in [visited]. Ticks of stops the city has since removed don't count. */
 fun ticked(stops: List<String>, visited: Set<String>): Int = stops.count { it in visited }

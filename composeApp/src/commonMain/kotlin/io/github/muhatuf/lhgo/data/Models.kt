@@ -225,6 +225,8 @@ data class Trail(
     val detail: String = "",
     @SerialName("length_m") val lengthM: Int = 0,
     val line: List<List<Double>> = emptyList(),
+    /** The route as separate stretches of [lat, lon] points, for drawing it on a map. */
+    val parts: List<List<List<Double>>> = emptyList(),
 )
 
 @Serializable

@@ -14,7 +14,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import io.github.muhatuf.lhgo.data.AudioTours
+import io.github.muhatuf.lhgo.data.Tour
 import io.github.muhatuf.lhgo.data.TrailProgress
+import io.github.muhatuf.lhgo.data.listenMinutes
+import io.github.muhatuf.lhgo.ui.components.IconDot
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PlayCircle
 import io.github.muhatuf.lhgo.data.stopKey
 import io.github.muhatuf.lhgo.data.ticked
 import androidx.compose.foundation.layout.Arrangement
@@ -226,16 +232,16 @@ fun trailStops(places: Places, trail: Trail): List<Place> =
         .sortedBy { it.extra?.get("step")?.toString()?.trim('"')?.filter { c -> c.isDigit() }?.toIntOrNull() ?: 999 }
 
 @Composable
-fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) {
+fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit, onTour: () -> Unit = {}) {
     val uri = LocalUriHandler.current
-    val share = rememberShare()
-    val fr = LocalFrench.current
     val location = rememberLocationState()
     val here = location.position ?: CITY_CENTRE
     var places by remember { mutableStateOf<Places?>(null) }
     var finished by remember { mutableStateOf(false) }       // the badge dialog
     var restarting by remember { mutableStateOf(false) }     // "walk it again?"
+    var tour by remember { mutableStateOf<Tour?>(null) }
     LaunchedEffect(Unit) { runCatching { places = Repo.places().value } }
+    LaunchedEffect(Unit) { tour = AudioTours.all()[trail.num] }
     Column(Modifier.fillMaxSize()) {
         BackBar(trail.name, onBack)
         val p = places
@@ -295,6 +301,7 @@ fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) 
                     }
                 }
             }
+            tour?.let { tr -> item { AudioTourCard(tr, colour, onTour) } }
             items(stops, key = { it.id }) { s ->
                 val key = stopKey(s)
                 val on = key in visited
@@ -338,28 +345,7 @@ fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) 
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (finished) {
-            val km = "${(trail.lengthM / 100) / 10.0} km"
-            val text = if (fr) "🏅 J'ai terminé le circuit « ${trail.name} » au Havre : ${stops.size} étapes, $km. Avec LH GO."
-                else "🏅 I finished the “${trail.name}” trail in Le Havre: ${stops.size} stops, $km. With LH GO."
-            AlertDialog(
-                onDismissRequest = { finished = false },
-                icon = { TrailBadge(trail.num, earned = true, size = 72.dp) },
-                title = { Text(t("Circuit terminé !", "Trail complete!"), textAlign = TextAlign.Center) },
-                text = {
-                    Text(t("Vous avez visité les ${stops.size} étapes de « ${trail.name} ». Son badge est à vous.",
-                           "You've visited all ${stops.size} stops of “${trail.name}”. Its badge is yours."),
-                        textAlign = TextAlign.Center)
-                },
-                confirmButton = { TextButton(onClick = { finished = false }) { Text(t("Super !", "Great!")) } },
-                dismissButton = {
-                    TextButton(onClick = { share(text) }) {
-                        Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        Text(t("Partager", "Share"))
-                    }
-                },
-            )
-        }
+        if (finished) TrailFinishedDialog(trail, stops.size) { finished = false }
         if (restarting) AlertDialog(
             onDismissRequest = { restarting = false },
             title = { Text(t("Recommencer le circuit ?", "Walk it again?")) },
@@ -370,6 +356,57 @@ fun TrailDetail(trail: Trail, bottomPadding: PaddingValues, onBack: () -> Unit) 
             confirmButton = { TextButton(onClick = { TrailProgress.restart(trail.num); restarting = false }) { Text(t("Recommencer", "Start again")) } },
             dismissButton = { TextButton(onClick = { restarting = false }) { Text(t("Annuler", "Cancel")) } },
         )
+    }
+}
+
+/** The badge moment: all of a trail's stops ticked. Offers to share it. */
+@Composable
+fun TrailFinishedDialog(trail: Trail, stops: Int, onDismiss: () -> Unit) {
+    val fr = LocalFrench.current
+    val share = rememberShare()
+    val km = "${(trail.lengthM / 100) / 10.0} km"
+    val text = if (fr) "🏅 J'ai terminé le circuit « ${trail.name} » au Havre : $stops étapes, $km. Avec LH GO."
+        else "🏅 I finished the “${trail.name}” trail in Le Havre: $stops stops, $km. With LH GO."
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { TrailBadge(trail.num, earned = true, size = 72.dp) },
+        title = { Text(t("Circuit terminé !", "Trail complete!"), textAlign = TextAlign.Center) },
+        text = {
+            Text(t("Vous avez visité les $stops étapes de « ${trail.name} ». Son badge est à vous.",
+                   "You've visited all $stops stops of “${trail.name}”. Its badge is yours."),
+                textAlign = TextAlign.Center)
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Super !", "Great!")) } },
+        dismissButton = {
+            TextButton(onClick = { share(text) }) {
+                Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(t("Partager", "Share"))
+            }
+        },
+    )
+}
+
+/** The way into a trail's audio tour. */
+@Composable
+fun AudioTourCard(tour: Tour, colour: Color, onClick: () -> Unit) {
+    val fr = LocalFrench.current
+    val on = MaterialTheme.colorScheme.onTertiaryContainer
+    LCard(onClick = onClick, color = MaterialTheme.colorScheme.tertiaryContainer) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconDot(Icons.Rounded.Headphones, colour)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("Visite audio guidée", "Audio guided tour"), style = MaterialTheme.typography.titleMedium, color = on)
+                Text(t("L'histoire de chaque étape, racontée à voix haute dès que vous arrivez. Sans connexion.",
+                       "Each stop's story, told aloud as you arrive. No connection needed."),
+                    style = MaterialTheme.typography.bodySmall, color = on)
+                Text("~${listenMinutes(tour, fr)} min " + t("d'écoute", "of listening") + " · " +
+                    t("${tour.stops.size} récits", "${tour.stops.size} stories") + " · FR / EN",
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = on,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+            Icon(Icons.Rounded.PlayCircle, t("Écouter", "Listen"), Modifier.size(40.dp), tint = on)
+        }
     }
 }
 

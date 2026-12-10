@@ -54,6 +54,7 @@ private enum class Tab { NOW, MOVE, DISCOVER, EXPLORE, ESSENTIALS }
 private sealed interface Detail {
     data class EventPage(val event: Event) : Detail
     data class TrailPage(val trail: Trail) : Detail
+    data class TourPage(val trail: Trail) : Detail
     data class PlacePage(val place: GuidePlace) : Detail
     data object Evening : Detail
     data object Rainy : Detail
@@ -135,7 +136,8 @@ fun App(start: String? = null) {
               androidx.compose.foundation.layout.Box {
                 when (val top = stack.lastOrNull()) {
                     is Detail.EventPage -> EventDetail(top.event, padding, ::pop)
-                    is Detail.TrailPage -> TrailDetail(top.trail, padding, ::pop)
+                    is Detail.TrailPage -> TrailDetail(top.trail, padding, ::pop, onTour = { push(Detail.TourPage(top.trail)) })
+                    is Detail.TourPage -> io.github.muhatuf.lhgo.ui.explore.TourScreen(top.trail, padding, ::pop)
                     is Detail.PlacePage -> PlaceDetail(top.place, padding, ::pop)
                     Detail.Evening -> io.github.muhatuf.lhgo.ui.now.EveningScreen(padding, ::pop,
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
@@ -162,6 +164,7 @@ fun App(start: String? = null) {
                         Tab.EXPLORE -> ExploreScreen(padding, exploreTab, onTab = { exploreTab = it },
                             onEvent = { push(Detail.EventPage(it)) },
                             onTrail = { push(Detail.TrailPage(it)) },
+                            onTour = { push(Detail.TourPage(it)) },
                             onEscale = { push(Detail.Escale) })
                         Tab.DISCOVER -> DiscoverScreen(padding, onMap = { push(Detail.MapPage(it)) }) { push(Detail.PlacePage(it)) }
                         Tab.ESSENTIALS -> EssentialsScreen(padding, french) { fr ->

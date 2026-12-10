@@ -140,7 +140,7 @@ private fun isGranted(m: CLLocationManager): Boolean {
     return s == kCLAuthorizationStatusAuthorizedWhenInUse || s == kCLAuthorizationStatusAuthorizedAlways
 }
 
-private object IosLocation {
+internal object IosLocation {
     val delegate = LocationDelegate()   // CLLocationManager holds its delegate weakly
     val manager = CLLocationManager().apply {
         delegate = this@IosLocation.delegate

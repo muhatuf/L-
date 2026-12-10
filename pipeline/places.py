@@ -141,6 +141,30 @@ CATEGORIES = {
 }
 
 
+def _line_parts(geom: dict[str, Any]) -> list[list[list[float]]]:
+    """A route's separate stretches: one for a LineString, one per line of a MultiLineString."""
+    t, c = geom.get("type"), geom.get("coordinates")
+    if t == "LineString":
+        return [c]
+    if t == "MultiLineString":
+        return list(c)
+    return []
+
+
+def _thin(parts: list[list[list[float]]], budget: int = 220) -> list[list[list[float]]]:
+    """Fewer points for phones: each stretch keeps both its ends, the points between are thinned."""
+    step = max(1, sum(len(p) for p in parts) // budget)
+    out = []
+    for p in parts:
+        if len(p) < 2:
+            continue
+        kept = p[::step]
+        if (len(p) - 1) % step:
+            kept.append(p[-1])
+        out.append(kept)
+    return out
+
+
 def _trails(s) -> list[dict[str, Any]]:
     feats, crs = _load("101/CIRCUIT_PATRIMOINE_ITINERAIRE", s)
     tf = _transformer(crs)
@@ -148,15 +172,22 @@ def _trails(s) -> list[dict[str, Any]]:
     for f in feats:
         p = f.get("properties") or {}
         num = p.get("NUM_ITINERAIRE")
-        pts = _points(f.get("geometry") or {})
+        geom = f.get("geometry") or {}
+        pts = _points(geom)
         line = [[round(y, 5), round(x, 5)] for x, y in (tf.transform(*pt[:2]) for pt in pts)]
+        parts = [[[round(y, 5), round(x, 5)] for x, y in (tf.transform(*pt[:2]) for pt in part)]
+                 for part in _line_parts(geom)]
         t = trails.setdefault(num, {"num": num, "name": _clean(p.get("NOM_ITINERAIRE")),
-                                    "detail": _clean(p.get("COMPLEMENT")), "length_m": 0, "line": []})
+                                    "detail": _clean(p.get("COMPLEMENT")), "length_m": 0, "line": [], "parts": []})
         t["length_m"] += int(p.get("SHAPE.LEN") or 0)
         t["line"].extend(line)
+        t["parts"].extend(parts)
     for t in trails.values():
         step = max(1, len(t["line"]) // 150)     # keep payloads phone-sized
         t["line"] = t["line"][::step]
+        # "line" runs the stretches together (a straight jump between two of them);
+        # "parts" keeps them apart, for drawing the route on a map.
+        t["parts"] = _thin(t["parts"])
     return sorted(trails.values(), key=lambda t: t["num"] or 0)
 
 

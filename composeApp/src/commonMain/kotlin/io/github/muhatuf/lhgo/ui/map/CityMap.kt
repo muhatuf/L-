@@ -53,7 +53,10 @@ import org.maplibre.compose.expressions.dsl.convertToColor
 import org.maplibre.compose.expressions.dsl.eq
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.switch
+import org.maplibre.compose.expressions.value.LineCap
+import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.GestureOptions
 import org.maplibre.compose.map.MapOptions
@@ -96,6 +99,7 @@ private const val ATTRIBUTION = "OpenFreeMap © OpenMapTiles © OpenStreetMap"
 private const val ATTRIBUTION_URL = "https://www.openstreetmap.org/copyright"
 
 // Layer ids: also what a tap looks for.
+private const val ROUTE = "lhgo-route"
 private const val HALO = "lhgo-halo"
 private const val MINOR = "lhgo-minor"
 private const val DOTS = "lhgo-dots"
@@ -119,6 +123,9 @@ fun CityMap(
     modifier: Modifier = Modifier,
     /** Room kept free at the bottom (the navigation bar), for the credits. */
     bottomInset: Dp = 0.dp,
+    /** Routes drawn under the markers (a walk), each a run of points. */
+    lines: List<List<LatLon>> = emptyList(),
+    lineColor: Color = Color(0xFF0B3C5D),
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val pick by rememberUpdatedState(onMarker)
@@ -139,6 +146,7 @@ fun CityMap(
             val url = (if (dark) s.dark else s.light).takeIf { it.startsWith("https://") }
                 ?: if (dark) MapStyles.DARK else MapStyles.LIGHT
             val points = remember(markers) { GeoJsonData.JsonString(geoJson(markers)) }
+            val route = remember(lines) { GeoJsonData.JsonString(linesJson(lines)) }
             val here = remember(me) { GeoJsonData.JsonString(geoJson(listOfNotNull(me?.let { MapMarker("me", it.lat, it.lon, Color.Unspecified) }))) }
             key(url, attempt) {
                 MaplibreMap(
@@ -159,6 +167,12 @@ fun CityMap(
                     onMapLoadFailed = { failed = true },
                     onMapLoadFinished = { failed = false },
                 ) {
+                    // The route first: everything else is drawn over it.
+                    LineLayer(
+                        id = ROUTE, source = rememberGeoJsonSource(route),
+                        color = const(lineColor), opacity = const(.75f), width = const(5.dp),
+                        cap = const(LineCap.Round), join = const(LineJoin.Round),
+                    )
                     val source = rememberGeoJsonSource(points)
                     val kind = feature["kind"].asString()
                     // A soft ring under the tapped marker.
@@ -272,6 +286,25 @@ private fun geoJson(markers: List<MapMarker>): String = JsonObject(
                         put("text", m.textColor.hex())
                     }
                 })
+            }
+        }),
+    ),
+).toString()
+
+/** Routes as GeoJSON lines (longitude first, as GeoJSON wants). */
+private fun linesJson(lines: List<List<LatLon>>): String = JsonObject(
+    mapOf(
+        "type" to JsonPrimitive("FeatureCollection"),
+        "features" to JsonArray(lines.filter { it.size >= 2 }.map { line ->
+            buildJsonObject {
+                put("type", "Feature")
+                put("geometry", buildJsonObject {
+                    put("type", "LineString")
+                    put("coordinates", buildJsonArray {
+                        line.forEach { p -> add(buildJsonArray { add(JsonPrimitive(p.lon)); add(JsonPrimitive(p.lat)) }) }
+                    })
+                })
+                put("properties", buildJsonObject {})
             }
         }),
     ),

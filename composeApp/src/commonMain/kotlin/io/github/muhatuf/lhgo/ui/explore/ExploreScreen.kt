@@ -59,7 +59,11 @@ import io.github.muhatuf.lhgo.ui.components.LCard
 import io.github.muhatuf.lhgo.ui.components.Loading
 import io.github.muhatuf.lhgo.ui.components.Pill
 import io.github.muhatuf.lhgo.util.webImage
+import io.github.muhatuf.lhgo.data.AudioTours
+import io.github.muhatuf.lhgo.data.Tour
 import io.github.muhatuf.lhgo.data.TrailProgress
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.foundation.clickable
 import io.github.muhatuf.lhgo.data.stopKey
 import io.github.muhatuf.lhgo.data.ticked
 import io.github.muhatuf.lhgo.ui.theme.Escale
@@ -80,6 +84,7 @@ fun ExploreScreen(
     onEvent: (Event) -> Unit,
     onTrail: (Trail) -> Unit,
     onEscale: () -> Unit,
+    onTour: (Trail) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding() + 16.dp)) {
@@ -97,7 +102,7 @@ fun ExploreScreen(
         val bottom = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp)
         when (tab) {
             0 -> Agenda(bottom, onEvent)
-            1 -> Walks(bottom, onTrail, onEscale)
+            1 -> Walks(bottom, onTrail, onEscale, onTour)
             else -> io.github.muhatuf.lhgo.ui.stories.StoriesContent(
                 PaddingValues(bottom = contentPadding.calculateBottomPadding()))
         }
@@ -212,8 +217,10 @@ private fun EventRow(e: Event, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Walks(padding: PaddingValues, onTrail: (Trail) -> Unit, onEscale: () -> Unit) {
+private fun Walks(padding: PaddingValues, onTrail: (Trail) -> Unit, onEscale: () -> Unit, onTour: (Trail) -> Unit) {
     var places by remember { mutableStateOf<Places?>(null) }
+    var tours by remember { mutableStateOf<Map<Int, Tour>>(emptyMap()) }
+    LaunchedEffect(Unit) { tours = AudioTours.all() }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
     LaunchedEffect(attempt) { runCatching { Repo.places() }.onSuccess { places = it.value; failed = false }.onFailure { failed = true } }
@@ -258,6 +265,29 @@ private fun Walks(padding: PaddingValues, onTrail: (Trail) -> Unit, onEscale: ()
                         }
                     }
                 }
+                // The audio tours, first: the walks told aloud.
+                val toured = p.trails.filter { it.num in tours }
+                if (toured.isNotEmpty()) item {
+                    LCard(onClick = { onTour(toured.first()) }, color = MaterialTheme.colorScheme.tertiaryContainer) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconDot(Icons.Rounded.Headphones, Escale)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(t("Visites audio guidées", "Audio guided tours"), style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                Text(t("Votre guide dans la poche : l'histoire de chaque étape, racontée à voix haute dès que vous arrivez. Sans connexion, en français ou en anglais.",
+                                       "Your guide in your pocket: each stop's story, told aloud as you arrive. No connection needed, in French or English."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    toured.forEach { tr ->
+                                        Pill("🎧 " + tr.name, MaterialTheme.colorScheme.surface.copy(alpha = .7f), MaterialTheme.colorScheme.onSurface,
+                                            Modifier.clickable { onTour(tr) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 items(p.trails, key = { it.num }) { trail ->
                     val keys = remember(p, trail) { trailStops(p, trail).map(::stopKey) }
                     val stops = keys.size
@@ -281,6 +311,8 @@ private fun Walks(padding: PaddingValues, onTrail: (Trail) -> Unit, onEscale: ()
                                 if (trail.detail.isNotBlank()) Text(trail.detail, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            if (trail.num in tours) Icon(Icons.Rounded.Headphones, t("Visite audio", "Audio tour"),
+                                Modifier.padding(end = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.tertiary)
                             if (badge) TrailBadge(trail.num, earned = true, size = 30.dp)
                             else if (done > 0) Pill("$done/$stops", Good.copy(alpha = .15f), Good)
                         }
