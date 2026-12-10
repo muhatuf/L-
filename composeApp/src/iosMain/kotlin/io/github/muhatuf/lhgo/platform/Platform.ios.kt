@@ -141,7 +141,7 @@ private fun isGranted(m: CLLocationManager): Boolean {
 }
 
 internal object IosLocation {
-    val delegate = LocationDelegate()   // CLLocationManager holds its delegate weakly
+    private val delegate = LocationDelegate()   // CLLocationManager holds its delegate weakly
     val manager = CLLocationManager().apply {
         delegate = this@IosLocation.delegate
         desiredAccuracy = kCLLocationAccuracyHundredMeters
