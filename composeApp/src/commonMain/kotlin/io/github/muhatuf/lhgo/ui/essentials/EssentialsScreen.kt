@@ -84,6 +84,10 @@ import io.github.muhatuf.lhgo.util.CITY_CENTRE
 import io.github.muhatuf.lhgo.util.distanceM
 import io.github.muhatuf.lhgo.util.formatDistance
 import io.github.muhatuf.lhgo.util.walkMinutes
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.foundation.layout.size
+import io.github.muhatuf.lhgo.ui.guide.tourTarget
 
 private class Cat(val key: String, val icon: ImageVector, val color: androidx.compose.ui.graphics.Color)
 
@@ -170,7 +174,7 @@ private fun EmergencyTile(e: Emergency, modifier: Modifier = Modifier, big: Bool
 }
 
 @Composable
-fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage: (Boolean) -> Unit) {
+fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onGuide: () -> Unit, onLanguage: (Boolean) -> Unit) {
     val fr = LocalFrench.current
     val uri = LocalUriHandler.current
     val location = rememberLocationState()
@@ -191,7 +195,17 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text(t("Pratique", "Essentials"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 8.dp)) }
+        item {
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Pratique", "Essentials"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                // The app guide: the tour again, and "I want to…".
+                FilledTonalButton(onClick = onGuide, modifier = tourTarget("guide")) {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(t("Guide", "Guide"))
+                }
+            }
+        }
 
         item { EmergencyGrid() }
 

@@ -73,7 +73,11 @@ private val LAYERS = listOf(Layer("transit", Icons.Rounded.DirectionsBus, "Bus &
     Layer("essentials", Icons.Rounded.HealthAndSafety, "Défibrillateurs & toilettes", "Defibrillators & toilets")
 
 @Composable
-fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, onPlace: (GuidePlace) -> Unit) {
+fun MapScreen(
+    bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, onPlace: (GuidePlace) -> Unit,
+    /** Open with the 1950s aerial photographs showing. */
+    initialPast: Boolean = false,
+) {
     val fr = LocalFrench.current
     val uri = LocalUriHandler.current
     val loc = rememberLocationState()
@@ -84,7 +88,7 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
     var layer by remember { mutableStateOf(initialLayer) }
     var selected by remember { mutableStateOf<String?>(null) }
     // The 1950s aerial photographs: shown or not, and how much of them over today's map.
-    var past by remember { mutableStateOf(false) }
+    var past by remember { mutableStateOf(initialPast) }
     var pastLevel by remember { mutableFloatStateOf(1f) }
 
     var guide by remember { mutableStateOf<List<GuidePlace>>(emptyList()) }
