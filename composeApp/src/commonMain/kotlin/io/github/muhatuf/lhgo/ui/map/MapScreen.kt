@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -82,6 +83,9 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
     var goToMe by remember { mutableStateOf(false) }
     var layer by remember { mutableStateOf(initialLayer) }
     var selected by remember { mutableStateOf<String?>(null) }
+    // The 1950s aerial photographs: shown or not, and how much of them over today's map.
+    var past by remember { mutableStateOf(false) }
+    var pastLevel by remember { mutableFloatStateOf(1f) }
 
     var guide by remember { mutableStateOf<List<GuidePlace>>(emptyList()) }
     var city by remember { mutableStateOf<List<Place>>(emptyList()) }
@@ -128,6 +132,7 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
                     leadingIcon = { Icon(l.icon, null) }, label = { Text(if (fr) l.fr else l.en) })
             }
         }
+        if (past) AerialSlider(pastLevel, { pastLevel = it }, Modifier.padding(top = 4.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             CityMap(
                 camera = camera,
@@ -135,14 +140,19 @@ fun MapScreen(bottom: PaddingValues, initialLayer: String, onBack: () -> Unit, o
                 onMarker = { selected = it },
                 modifier = Modifier.fillMaxSize(),
                 bottomInset = bottom.calculateBottomPadding(),
+                aerial = if (past) pastLevel else 0f,
             )
-            Column(Modifier.align(Alignment.TopEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End,
+            ) {
                 FilledTonalIconButton(onClick = { zoomTo(camera.position.zoom + 1) }) { Icon(Icons.Rounded.Add, t("Zoomer", "Zoom in")) }
                 FilledTonalIconButton(onClick = { zoomTo(camera.position.zoom - 1) }) { Icon(Icons.Rounded.Remove, t("Dézoomer", "Zoom out")) }
                 FilledTonalIconButton(onClick = {
                     val p = loc.position
                     if (p != null) zoomTo(maxOf(camera.position.zoom, 16.0), p) else { goToMe = true; loc.request() }
                 }) { Icon(Icons.Rounded.MyLocation, t("Ma position", "My location")) }
+                AerialToggle(past, { past = !past })
             }
             if (layer == "transit") {
                 Text(

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.muhatuf.lhgo.data.AERIAL_1950
 import io.github.muhatuf.lhgo.data.MapStyles
 import io.github.muhatuf.lhgo.data.Repo
 import io.github.muhatuf.lhgo.i18n.t
@@ -59,13 +60,16 @@ import org.maplibre.compose.expressions.value.LineCap
 import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.layers.RasterLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.GestureOptions
 import org.maplibre.compose.map.MapOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.OrnamentOptions
 import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.TileSetOptions
 import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.sources.rememberRasterSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.util.ClickResult
 import org.maplibre.spatialk.geojson.Point
@@ -99,9 +103,12 @@ const val STREET_ZOOM = 15.5
 private const val MINOR_FROM_ZOOM = 15f
 private const val ATTRIBUTION = "OpenFreeMap © OpenMapTiles © OpenStreetMap"
 private const val ATTRIBUTION_URL = "https://www.openstreetmap.org/copyright"
+/** The 1950s photographs' credit, added while they show. */
+private const val AERIAL_CREDIT = " · Photos 1950-1965 © IGN"
 
 // Layer ids: also what a tap looks for.
 private const val ROUTE = "lhgo-route"
+private const val AERIAL = "lhgo-aerial-1950"
 private const val HALO = "lhgo-halo"
 private const val MINOR = "lhgo-minor"
 private const val DOTS = "lhgo-dots"
@@ -128,6 +135,8 @@ fun CityMap(
     /** Routes drawn under the markers (a walk), each a run of points. */
     lines: List<List<LatLon>> = emptyList(),
     lineColor: Color = Color(0xFF0B3C5D),
+    /** How much of IGN's 1950s aerial photographs shows over today's map: 0 none, 1 only them. */
+    aerial: Float = 0f,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val pick by rememberUpdatedState(onMarker)
@@ -170,6 +179,14 @@ fun CityMap(
                     onMapLoadFailed = { failed = true; settled = true },
                     onMapLoadFinished = { failed = false; settled = true },
                 ) {
+                    // The 1950s photographs, over today's map and under all the rest. Hidden,
+                    // they are not fetched at all.
+                    RasterLayer(
+                        id = AERIAL,
+                        source = rememberRasterSource(listOf(AERIAL_1950), TileSetOptions(maxZoom = 18), 256),
+                        visible = aerial > 0f,
+                        opacity = const(aerial.coerceIn(0f, 1f)),
+                    )
                     // The route first: everything else is drawn over it.
                     LineLayer(
                         id = ROUTE, source = rememberGeoJsonSource(route),
@@ -256,7 +273,7 @@ fun CityMap(
         }
 
         Text(
-            ATTRIBUTION, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface,
+            if (aerial > 0f) ATTRIBUTION + AERIAL_CREDIT else ATTRIBUTION, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).padding(bottom = bottomInset)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = .8f), RoundedCornerShape(4.dp))
                 .clickable { uri.openUri(ATTRIBUTION_URL) }

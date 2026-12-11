@@ -1,0 +1,409 @@
+{
+ "about": {
+  "fr": "Photos et tableaux du domaine public ou sous licence libre, trouvés sur Wikimedia Commons : Library of Congress, Gallica (BnF, Bibliothèque municipale du Havre), Musée départemental Albert-Kahn (CC BY-SA 4.0). Images réduites pour l'application.",
+  "en": "Public-domain or freely licensed photos and paintings, found on Wikimedia Commons: Library of Congress, Gallica (BnF, Bibliothèque municipale du Havre), Musée départemental Albert-Kahn (CC BY-SA 4.0). Images resized for the app."
+ },
+ "photos": [
+  {
+   "trail": 1,
+   "step": 1,
+   "file": "t1-01.jpg",
+   "w": 1200,
+   "h": 900,
+   "date": {
+    "fr": "Années 1890",
+    "en": "1890s"
+   },
+   "caption": {
+    "fr": "L'ancien hôtel de ville et son jardin. Construit en 1857, il a été détruit par les bombardements de 1944 ; celui d'aujourd'hui a repris à peu près son emplacement.",
+    "en": "The old town hall and its garden. Built in 1857, it was destroyed in the bombing of 1944; today's town hall stands roughly on its site."
+   },
+   "credit": {
+    "fr": "Photochrom · Library of Congress",
+    "en": "Photochrom · Library of Congress"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Hotel_de_ville,_Havre,_France-LCCN2001698145.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 2,
+   "file": "t1-02.jpg",
+   "w": 1193,
+   "h": 766,
+   "date": {
+    "fr": "Début du XXe siècle",
+    "en": "Early 1900s"
+   },
+   "caption": {
+    "fr": "Les jardins de l'ancien hôtel de ville, sur une carte postale.",
+    "en": "The gardens of the old town hall, on a postcard."
+   },
+   "credit": {
+    "fr": "Carte postale ancienne",
+    "en": "Old postcard"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Le_Havre.Jardins_de_l%27h%C3%B4tel_de_ville.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 3,
+   "file": "t1-03.jpg",
+   "w": 1189,
+   "h": 747,
+   "date": {
+    "fr": "1909",
+    "en": "1909"
+   },
+   "caption": {
+    "fr": "Le boulevard de Strasbourg en 1909. Jusqu'en 1929, l'avenue Foch, entre la mer et l'hôtel de ville, faisait partie de ce boulevard.",
+    "en": "The boulevard de Strasbourg in 1909. Until 1929, today's avenue Foch, between the sea and the town hall, was part of it."
+   },
+   "credit": {
+    "fr": "Carte postale ancienne",
+    "en": "Old postcard"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Le_Havre.Boulevard_de_Strasbourg_en_1909.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 6,
+   "file": "t1-06.jpg",
+   "w": 1200,
+   "h": 874,
+   "date": {
+    "fr": "16 mars 1916",
+    "en": "16 March 1916"
+   },
+   "caption": {
+    "fr": "Un défilé militaire sur le boulevard François-Ier, en pleine Première Guerre mondiale.",
+    "en": "A military parade on the boulevard François-Ier, in the middle of the First World War."
+   },
+   "credit": {
+    "fr": "A. M. Noël · Gallica (BnF)",
+    "en": "A. M. Noël · Gallica (BnF)"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:D%C3%A9fil%C3%A9_militaire_-_boulevard_Fran%C3%A7ois_Ier,_au_Havre_-_16_mars_1916.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 9,
+   "file": "t1-09.jpg",
+   "w": 1200,
+   "h": 851,
+   "date": {
+    "fr": "1906",
+    "en": "1906"
+   },
+   "caption": {
+    "fr": "Les Halles centrales sur une carte postale. Comme tout le quartier, elles ont été anéanties en 1944.",
+    "en": "The central market hall on a postcard. Like the whole district, it was wiped out in 1944."
+   },
+   "credit": {
+    "fr": "Bibliothèque municipale du Havre · Gallica",
+    "en": "Bibliothèque municipale du Havre · Gallica"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Le_Havre,_Les_Halles_Centrales_-_btv1b10679674j_(1_of_2).jpg"
+  },
+  {
+   "trail": 1,
+   "step": 11,
+   "file": "t1-11.jpg",
+   "w": 1200,
+   "h": 895,
+   "date": {
+    "fr": "1900-1910",
+    "en": "1900-1910"
+   },
+   "caption": {
+    "fr": "Un bateau de pêche de Trouville devant la jetée et l'hôtel Frascati, né en 1827 d'un établissement de bains de mer.",
+    "en": "A Trouville fishing boat off the jetty and the Hôtel Frascati, which began in 1827 as a sea-bathing establishment."
+   },
+   "credit": {
+    "fr": "Bibliothèque municipale du Havre · Gallica",
+    "en": "Bibliothèque municipale du Havre · Gallica"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Bateau_de_p%C3%AAche_trouvillais_devant_la_jet%C3%A9e_et_l%27h%C3%B4tel_Frascati,_au_Havre_-_bd6t510681064.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 12,
+   "file": "t1-12.jpg",
+   "w": 1200,
+   "h": 890,
+   "date": {
+    "fr": "1890-1910",
+    "en": "1890-1910"
+   },
+   "caption": {
+    "fr": "Un arc de triomphe décoré rue de Paris, en direction de l'ancien hôtel de ville.",
+    "en": "A decorated triumphal arch on the rue de Paris, looking towards the old town hall."
+   },
+   "credit": {
+    "fr": "Bibliothèque municipale du Havre · Gallica",
+    "en": "Bibliothèque municipale du Havre · Gallica"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Arc_de_triomphe,_rue_de_Paris,_en_direction_de_l%27h%C3%B4tel_de_ville_-_au_Havre_-_btv1b10480237c.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 13,
+   "file": "t1-13.jpg",
+   "w": 1200,
+   "h": 907,
+   "date": {
+    "fr": "Années 1890",
+    "en": "1890s"
+   },
+   "caption": {
+    "fr": "La place Gambetta et les bassins. Le grand théâtre de la ville, rasé en 1944, se dressait tout près.",
+    "en": "Place Gambetta and the docks. The city's great theatre, razed in 1944, stood close by."
+   },
+   "credit": {
+    "fr": "Photochrom · Library of Congress",
+    "en": "Photochrom · Library of Congress"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:The_Place_Gambetta_and_docks,_Havre,_France-LCCN2001698147.jpg"
+  },
+  {
+   "trail": 1,
+   "step": 14,
+   "file": "t1-14.jpg",
+   "w": 1200,
+   "h": 890,
+   "date": {
+    "fr": "8 septembre 1920",
+    "en": "8 September 1920"
+   },
+   "caption": {
+    "fr": "Le bassin du Commerce vu vers l'ancien théâtre, en autochrome, l'un des premiers procédés de photographie en couleurs. Le Volcan d'Oscar Niemeyer occupe aujourd'hui l'emplacement du théâtre.",
+    "en": "The Bassin du Commerce looking towards the old theatre, on an autochrome, one of the first colour photography processes. Oscar Niemeyer's Volcan now stands where the theatre was."
+   },
+   "credit": {
+    "fr": "Georges Chevalier · Musée départemental Albert-Kahn",
+    "en": "Georges Chevalier · Musée départemental Albert-Kahn"
+   },
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "source": "https://commons.wikimedia.org/wiki/File:Le_Bassin_du_Commerce_vu_vers_le_th%C3%A9%C3%A2tre_-_A23652.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 1,
+   "file": "t3-01.jpg",
+   "w": 1051,
+   "h": 808,
+   "date": {
+    "fr": "1872",
+    "en": "1872"
+   },
+   "caption": {
+    "fr": "Claude Monet, Impression, soleil levant : le port du Havre au petit matin. Exposé à Paris en 1874, ce tableau a donné son nom à l'impressionnisme.",
+    "en": "Claude Monet, Impression, Sunrise: the port of Le Havre at dawn. Shown in Paris in 1874, the painting gave Impressionism its name."
+   },
+   "credit": {
+    "fr": "Claude Monet · Musée Marmottan Monet, Paris",
+    "en": "Claude Monet · Musée Marmottan Monet, Paris"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Claude_Monet,_Impression,_soleil_levant,_1872.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 2,
+   "file": "t3-02.jpg",
+   "w": 1200,
+   "h": 1022,
+   "date": {
+    "fr": "1903",
+    "en": "1903"
+   },
+   "caption": {
+    "fr": "Camille Pissarro, L'Anse des Pilotes au Havre, haute mer, après-midi, soleil. Pissarro l'a peint en 1903, l'année de sa mort.",
+    "en": "Camille Pissarro, The Anse des Pilotes, Le Havre, high tide, afternoon, sun. He painted it in 1903, the year he died."
+   },
+   "credit": {
+    "fr": "Camille Pissarro · photographié au MuMa",
+    "en": "Camille Pissarro · photographed at the MuMa"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:MuMA_-_Pissaro_-_L%27anse_des_pilotes_au_Havre._Haute_mer._Apr%C3%A8s-midi._Soleil.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 3,
+   "file": "t3-03.jpg",
+   "w": 1200,
+   "h": 851,
+   "date": {
+    "fr": "Vers 1900",
+    "en": "About 1900"
+   },
+   "caption": {
+    "fr": "Les chantiers navals Augustin Normand sur la plage. Augustin Normand avait fondé son chantier au Perrey en 1816.",
+    "en": "The Augustin Normand shipyards on the beach. Augustin Normand founded his yard in the Perrey district in 1816."
+   },
+   "credit": {
+    "fr": "Bibliothèque municipale du Havre · Gallica",
+    "en": "Bibliothèque municipale du Havre · Gallica"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Chantiers_navals_Augustin_Normand_sur_la_plage_du_Havre_-_btv1b10679347h.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 5,
+   "file": "t3-05.jpg",
+   "w": 1200,
+   "h": 791,
+   "date": {
+    "fr": "Années 1930",
+    "en": "1930s"
+   },
+   "caption": {
+    "fr": "Le paquebot Normandie entre au Havre. Mis en service en 1935, ce géant de la Compagnie Générale Transatlantique reliait Le Havre à New York.",
+    "en": "The liner Normandie entering Le Havre. In service from 1935, the French Line's giant sailed between Le Havre and New York."
+   },
+   "credit": {
+    "fr": "Carte postale ancienne · E.L.D.",
+    "en": "Old postcard · E.L.D."
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Le_Havre-FR-76-paquebot_Normandie-02.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 8,
+   "file": "t3-08.jpg",
+   "w": 1200,
+   "h": 877,
+   "date": {
+    "fr": "1914",
+    "en": "1914"
+   },
+   "caption": {
+    "fr": "L'Hôtellerie de Sainte-Adresse, transformée en résidence pour les ministres belges en exil. Le gouvernement belge a siégé à Sainte-Adresse d'octobre 1914 à novembre 1918.",
+    "en": "The Hôtellerie at Sainte-Adresse, turned into a residence for Belgium's ministers in exile. The Belgian government sat at Sainte-Adresse from October 1914 to November 1918."
+   },
+   "credit": {
+    "fr": "Agence Rol · Gallica (BnF)",
+    "en": "Agence Rol · Gallica (BnF)"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:H%C3%B4tellerie_de_Sainte-Adresse_transform%C3%A9_en_habitation_pour_les_ministres_belges_(exil%C3%A9s)_-_btv1b6932941b.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 9,
+   "file": "t3-09.jpg",
+   "w": 1200,
+   "h": 904,
+   "date": {
+    "fr": "Années 1890",
+    "en": "1890s"
+   },
+   "caption": {
+    "fr": "La plage et ses cabines, vues du boulevard Maritime, vers le cap de la Hève.",
+    "en": "The beach and its bathing huts, seen from the boulevard Maritime, towards Cap de la Hève."
+   },
+   "credit": {
+    "fr": "Photochrom · Library of Congress",
+    "en": "Photochrom · Library of Congress"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:La_Heve_from_the_Maritime_Boulevard,_Havre,_France-LCCN2001698149.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 10,
+   "file": "t3-10.jpg",
+   "w": 898,
+   "h": 1200,
+   "date": {
+    "fr": "1890-1910",
+    "en": "1890-1910"
+   },
+   "caption": {
+    "fr": "Des estivants sur la terrasse de leur cabane, à Sainte-Adresse.",
+    "en": "Holidaymakers on the terrace of their beach hut at Sainte-Adresse."
+   },
+   "credit": {
+    "fr": "Bibliothèque municipale du Havre · Gallica",
+    "en": "Bibliothèque municipale du Havre · Gallica"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:Estivants_sur_la_terrasse_de_leur_cabane_%C3%A0_Sainte-Adresse_-_btv1b10480301t.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 12,
+   "file": "t3-12.jpg",
+   "w": 1200,
+   "h": 904,
+   "date": {
+    "fr": "Années 1890",
+    "en": "1890s"
+   },
+   "caption": {
+    "fr": "La promenade du boulevard Maritime, vers Sainte-Adresse et ses villas.",
+    "en": "The boulevard Maritime promenade, towards Sainte-Adresse and its villas."
+   },
+   "credit": {
+    "fr": "Photochrom · Library of Congress",
+    "en": "Photochrom · Library of Congress"
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:The_Maritime_Boulevard,_Havre,_France-LCCN2001698148.jpg"
+  },
+  {
+   "trail": 3,
+   "step": 13,
+   "file": "t3-13.jpg",
+   "w": 1200,
+   "h": 788,
+   "date": {
+    "fr": "Avant 1914",
+    "en": "Before 1914"
+   },
+   "caption": {
+    "fr": "Le Nice havrais, « nouvelle création Dufayel », sur une carte postale. Georges Dufayel a lancé ce quartier balnéaire à partir de 1905.",
+    "en": "The Nice havrais, \"a new Dufayel creation\", on a postcard. Georges Dufayel began building this seaside estate in 1905."
+   },
+   "credit": {
+    "fr": "Carte postale ancienne · E.L.D.",
+    "en": "Old postcard · E.L.D."
+   },
+   "licence": "PD",
+   "source": "https://commons.wikimedia.org/wiki/File:ELD_50_-_SAINTE-ADRESSE-NICE-HAVRAIS_-_Nouvelle_cr%C3%A9ation_Dufayel.JPG"
+  },
+  {
+   "trail": 3,
+   "step": 15,
+   "file": "t3-15.jpg",
+   "w": 1200,
+   "h": 890,
+   "date": {
+    "fr": "8 septembre 1920",
+    "en": "8 September 1920"
+   },
+   "caption": {
+    "fr": "Le cap de la Hève et Sainte-Adresse vus du boulevard Maritime, en autochrome.",
+    "en": "Cap de la Hève and Sainte-Adresse seen from the boulevard Maritime, on an autochrome."
+   },
+   "credit": {
+    "fr": "Georges Chevalier · Musée départemental Albert-Kahn",
+    "en": "Georges Chevalier · Musée départemental Albert-Kahn"
+   },
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "source": "https://commons.wikimedia.org/wiki/File:Le_Cap_de_la_H%C3%A8ve_et_Sainte-Adresse,_vue_d%27ensemble_prise_du_boulevard_Maritime_-_A23665S.jpg"
+  }
+ ]
+}

@@ -13,6 +13,7 @@ in order: [YOUR-TODO.md](YOUR-TODO.md).
 | iOS build (`ios.yml`) + `LHGO.ipa` to test on an iPhone | GitHub Actions, **macOS** | Free (public repo) — no Mac needed |
 | Community (accounts, posts, photos) | Firebase project `lhgo-stories` | Free Spark plan, no billing account |
 | Map | OpenFreeMap tiles (OpenStreetMap data), drawn by MapLibre | Free, no key, no account |
+| 1950s aerial photos (map, tours) | IGN Géoplateforme (data.geopf.fr), Licence Ouverte 2.0 | Free, no key, no account |
 
 After your first push, open the **Actions** tab on GitHub and run
 **City data → Run workflow** once, so the `data` branch exists. The app reads

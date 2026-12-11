@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import io.github.muhatuf.lhgo.data.ARRIVAL_M
 import io.github.muhatuf.lhgo.data.AudioTours
 import io.github.muhatuf.lhgo.data.Chapter
+import io.github.muhatuf.lhgo.data.PastPhoto
+import io.github.muhatuf.lhgo.data.PastPhotos
 import io.github.muhatuf.lhgo.data.Place
 import io.github.muhatuf.lhgo.data.Places
 import io.github.muhatuf.lhgo.data.Repo
@@ -74,6 +77,7 @@ import io.github.muhatuf.lhgo.data.TourResume
 import io.github.muhatuf.lhgo.data.Trail
 import io.github.muhatuf.lhgo.data.TrailProgress
 import io.github.muhatuf.lhgo.data.arrival
+import io.github.muhatuf.lhgo.data.at
 import io.github.muhatuf.lhgo.data.chapters
 import io.github.muhatuf.lhgo.data.stepOf
 import io.github.muhatuf.lhgo.data.stopKey
@@ -89,6 +93,7 @@ import io.github.muhatuf.lhgo.platform.rememberLocationState
 import io.github.muhatuf.lhgo.platform.rememberNarrator
 import io.github.muhatuf.lhgo.ui.components.ErrorState
 import io.github.muhatuf.lhgo.ui.components.Loading
+import io.github.muhatuf.lhgo.ui.map.AerialToggle
 import io.github.muhatuf.lhgo.ui.map.CityMap
 import io.github.muhatuf.lhgo.ui.map.MIN_ZOOM
 import io.github.muhatuf.lhgo.ui.map.OfflineMapChip
@@ -167,6 +172,10 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
     var finished by remember { mutableStateOf(false) }    // the badge dialog
     val colour = if (trail.num == 1) Escale else Manche
     val visited = TrailProgress.visited(trail.num)
+    // The same places before the war, and the 1950s aerial photographs over the map.
+    val past by produceState(emptyList<PastPhoto>()) { value = PastPhotos.all() }
+    var viewing by remember { mutableStateOf<PastPhoto?>(null) }
+    var aerial by remember { mutableStateOf(false) }
 
     // Away from the trail, the stories play back to back; on it, each waits for its stop.
     // Guessed from the position until the listener starts or chooses (the first fix can be an old one).
@@ -224,7 +233,11 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
                 modifier = Modifier.fillMaxSize(),
                 lines = route,
                 lineColor = colour,
+                aerial = if (aerial) 1f else 0f,
             )
+            val photo = past.at(trail.num, chapters[state.current].stop?.let(::stepOf))
+            if (photo != null) PastThumb(photo, { viewing = photo }, Modifier.align(Alignment.TopStart).padding(10.dp))
+            AerialToggle(aerial, { aerial = !aerial }, Modifier.align(Alignment.TopEnd).padding(10.dp), accent = colour)
         }
 
         val chapter = state.chapter
@@ -343,6 +356,7 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
     }
 
     if (finished) TrailFinishedDialog(trail, stops.size) { finished = false }
+    viewing?.let { PastViewer(it) { viewing = null } }
 }
 
 /** A chapter's text, the sentence being read ([lit]) highlighted and kept in view. */

@@ -329,6 +329,12 @@ private val Credits = listOf(
         "OpenStreetMap", "Map and places — © OpenStreetMap contributors, ODbL · openstreetmap.org/copyright"),
     Credit("OpenFreeMap · MapLibre", "Fond de carte (tuiles OpenMapTiles) et son affichage — openfreemap.org · maplibre.org",
         "OpenFreeMap · MapLibre", "Base map (OpenMapTiles tiles) and how it is drawn — openfreemap.org · maplibre.org"),
+    Credit("IGN", "Photographies aériennes 1950-1965 (BD ORTHO® Historique) — Licence Ouverte 2.0 · data.gouv.fr",
+        "IGN", "Aerial photographs 1950-1965 (BD ORTHO® Historique) — Licence Ouverte 2.0 (open licence) · data.gouv.fr"),
+    Credit("Images d'autrefois des visites audio",
+        "Photos, cartes postales et tableaux du domaine public (Library of Congress, Gallica — BnF et Bibliothèque municipale du Havre, Musée Marmottan Monet…) ; autochromes du Musée départemental Albert-Kahn — CC BY-SA 4.0. Via Wikimedia Commons, images réduites ; auteur et source de chacune dans la visite.",
+        "The audio tours' pictures of the past",
+        "Public-domain photos, postcards and paintings (Library of Congress, Gallica — BnF and Bibliothèque municipale du Havre, Musée Marmottan Monet…); autochromes from the Musée départemental Albert-Kahn — CC BY-SA 4.0. Via Wikimedia Commons, resized; each one's author and source in the tour."),
 )
 
 @Composable

@@ -37,6 +37,7 @@ BOUGER
 SORTIR
 • L'agenda complet : concerts, expos, spectacles, festivals, brocantes — à ajouter à votre agenda en un geste
 • Les visites audio guidées : l'histoire de chaque étape, racontée à voix haute dès que vous arrivez, sans connexion, en français ou en anglais (centre Perret classé à l'UNESCO, front de mer jusqu'au cap de la Hève)
+• Le Havre d'autrefois : sur les visites audio, une photo, une carte postale ou un tableau d'avant-guerre à de nombreuses étapes ; sur la carte, les photos aériennes des années 1950 à faire glisser sur le plan d'aujourd'hui
 • Les circuits officiels du patrimoine : cochez les étapes, gagnez le badge de chaque circuit
 • Le Mode Escale pour les croisiéristes : un programme selon l'heure du retour à bord
 
@@ -50,7 +51,7 @@ PRATIQUE
 
 Sans publicité, sans pistage, et sans compte (sauf pour publier vos photos). En français et en anglais.
 
-LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA. Données ouvertes : LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme Le Havre Étretat. Cartes © contributeurs OpenStreetMap, via OpenFreeMap.
+LH GO est un projet indépendant, non affilié à la Ville du Havre ni à LiA. Données ouvertes : LiA, Ville du Havre, Open-Meteo, Voi, Brittany Ferries, prix-carburants, Office de Tourisme Le Havre Étretat. Cartes © contributeurs OpenStreetMap, via OpenFreeMap. Photos aériennes 1950-1965 © IGN.
 
 ## Full description — EN
 
@@ -62,7 +63,7 @@ NOW — hourly weather, rain over the next two hours with an alert when it's com
 
 MOVE — live LiA departures around you, a live map of buses, trams, stops and places, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
 
-GO OUT — the full agenda, with any event one tap from your calendar; audio guided tours that tell each stop's story aloud as you arrive, offline, in French or English (Perret's UNESCO-listed centre, and the seafront out to the Cap de la Hève); the official heritage trails, where you tick off the stops and earn each trail's badge; and Port of Call mode for cruise passengers.
+GO OUT — the full agenda, with any event one tap from your calendar; audio guided tours that tell each stop's story aloud as you arrive, offline, in French or English (Perret's UNESCO-listed centre, and the seafront out to the Cap de la Hève), with pre-war photos, postcards and paintings at many stops; 1950s aerial photos to slide over today's map; the official heritage trails, where you tick off the stops and earn each trail's badge; and Port of Call mode for cruise passengers.
 
 LOCALS — stories and photos from people who live here, with one-tap reporting.
 
