@@ -117,6 +117,8 @@ fun App(start: String? = null) {
 
             PlatformBackHandler(enabled = stack.isNotEmpty()) { pop() }
             PlatformBackHandler(enabled = stack.isEmpty() && tab != Tab.NOW) { tab = Tab.NOW }
+            // The offline map, if one was downloaded: finished and kept current.
+            io.github.muhatuf.lhgo.ui.map.OfflineMapUpkeep()
 
             CompositionLocalProvider(io.github.muhatuf.lhgo.ui.stories.LocalCommunityNav provides communityNav) {
             Scaffold(

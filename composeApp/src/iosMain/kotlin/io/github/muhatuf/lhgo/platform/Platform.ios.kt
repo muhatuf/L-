@@ -73,6 +73,16 @@ import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.Network.nw_interface_type_wifi
+import platform.Network.nw_path_get_status
+import platform.Network.nw_path_is_constrained
+import platform.Network.nw_path_is_expensive
+import platform.Network.nw_path_monitor_create
+import platform.Network.nw_path_monitor_set_queue
+import platform.Network.nw_path_monitor_set_update_handler
+import platform.Network.nw_path_monitor_start
+import platform.Network.nw_path_status_satisfied
+import platform.Network.nw_path_uses_interface_type
 import platform.posix.memcpy
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -117,6 +127,35 @@ actual fun mapsSearchUrl(query: String): String = "https://maps.apple.com/?q=${q
 
 actual fun deviceLanguageIsFrench(): Boolean =
     (NSLocale.preferredLanguages.firstOrNull() as? String)?.startsWith("fr") == true
+
+// ---------------------------------------------------------------- network
+
+/** The network in use, kept current by the system once first asked. Read and written on the main queue. */
+private object NetPath {
+    var known = false
+    var unmetered = false
+    private val monitor = nw_path_monitor_create()   // held here: a monitor nobody holds is let go
+
+    init {
+        val m = monitor
+        nw_path_monitor_set_update_handler(m) { path ->
+            val up = nw_path_get_status(path) == nw_path_status_satisfied
+            unmetered = up && (nw_path_uses_interface_type(path, nw_interface_type_wifi) ||
+                !(nw_path_is_expensive(path) || nw_path_is_constrained(path)))
+            known = true
+        }
+        nw_path_monitor_set_queue(m, dispatch_get_main_queue())
+        nw_path_monitor_start(m)
+    }
+
+    fun touch() = Unit
+}
+
+actual suspend fun onUnmeteredNetwork(): Boolean {
+    NetPath.touch()
+    kotlinx.coroutines.withTimeoutOrNull(3_000) { while (!NetPath.known) kotlinx.coroutines.delay(100) }
+    return NetPath.unmetered
+}
 
 // ---------------------------------------------------------------- location
 

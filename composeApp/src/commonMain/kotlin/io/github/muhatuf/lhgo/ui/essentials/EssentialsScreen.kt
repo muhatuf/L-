@@ -262,6 +262,9 @@ fun EssentialsScreen(contentPadding: PaddingValues, french: Boolean, onLanguage:
             }
         }
 
+        item { SectionTitle(t("Hors ligne", "Offline")) }
+        item { io.github.muhatuf.lhgo.ui.map.OfflineMapCard() }
+
         if (io.github.muhatuf.lhgo.platform.notificationsSupported) {
             item { SectionTitle(t("Alertes", "Alerts")) }
             item { AlertsCard() }

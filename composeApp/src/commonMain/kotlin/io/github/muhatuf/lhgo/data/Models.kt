@@ -273,6 +273,10 @@ data class AppSettings(@SerialName("map_style") val mapStyle: MapStyles = MapSty
 
 @Serializable
 data class MapStyles(val light: String = LIGHT, val dark: String = DARK) {
+    /** The style to draw with; an address that is not https falls back to OpenFreeMap's. */
+    fun url(dark: Boolean): String =
+        (if (dark) this.dark else light).takeIf { it.startsWith("https://") } ?: if (dark) DARK else LIGHT
+
     companion object {
         const val LIGHT = "https://tiles.openfreemap.org/styles/positron"
         const val DARK = "https://tiles.openfreemap.org/styles/dark"

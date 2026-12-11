@@ -7,6 +7,7 @@ import io.github.muhatuf.lhgo.data.arrival
 import io.github.muhatuf.lhgo.data.chapters
 import io.github.muhatuf.lhgo.data.listenMinutes
 import io.github.muhatuf.lhgo.data.sentences
+import io.github.muhatuf.lhgo.data.trimRoute
 import io.github.muhatuf.lhgo.platform.LatLon
 import io.github.muhatuf.lhgo.ui.explore.fit
 import kotlinx.serialization.json.JsonPrimitive
@@ -85,5 +86,17 @@ class ToursTest {
         assertEquals(0.1022, cam.target.longitude, 0.001)
         // Two points close together are not zoomed in past street level.
         assertEquals(16.5, fit(listOf(LatLon(49.49, 0.1), LatLon(49.4901, 0.1)), 411f, 220f).zoom)
+    }
+
+    @Test fun theRouteIsDrawnNearItsStopsOnly() {
+        val stops = listOf(LatLon(49.4940, 0.1078), LatLon(49.4933, 0.1078))
+        // Along the walk, then off east for over a kilometre: the far end is dropped.
+        val part = listOf(LatLon(49.4940, 0.1078), LatLon(49.4933, 0.1078), LatLon(49.4933, 0.1130), LatLon(49.4933, 0.1250), LatLon(49.4933, 0.1400))
+        val kept = trimRoute(listOf(part), stops)
+        assertEquals(listOf(part.take(3)), kept)
+        // A stretch with a single point near a stop draws nothing; one far away is dropped whole.
+        assertEquals(emptyList(), trimRoute(listOf(listOf(LatLon(49.4940, 0.1078), LatLon(49.4940, 0.1400)), listOf(LatLon(49.51, 0.14), LatLon(49.52, 0.15))), stops))
+        // No stops known: the route as it is.
+        assertEquals(listOf(part), trimRoute(listOf(part), emptyList()))
     }
 }

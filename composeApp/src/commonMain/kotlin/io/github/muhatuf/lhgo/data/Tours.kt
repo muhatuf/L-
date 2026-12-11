@@ -132,3 +132,29 @@ fun listenMinutes(tour: Tour, french: Boolean): Int {
         .sumOf { w -> w.of(french).split(' ').count { it.isNotBlank() } }
     return maxOf(1, (words + 75) / 150)
 }
+
+/** How far from its stops a walk's route is still drawn on the tour's map. */
+const val ROUTE_REACH_M = 600.0
+
+/**
+ * The stretches of a walk's route that run near its stops (within [reach]
+ * metres of one). The City's routes can carry links and extensions kilometres
+ * from any stop (the World Heritage walk's 9 km take in 3.7 km of them), which
+ * would only lead the eye off and pull the map out of shape.
+ */
+fun trimRoute(parts: List<List<LatLon>>, stops: List<LatLon>, reach: Double = ROUTE_REACH_M): List<List<LatLon>> {
+    if (stops.isEmpty()) return parts
+    val out = mutableListOf<List<LatLon>>()
+    for (part in parts) {
+        var run = mutableListOf<LatLon>()
+        for (p in part) {
+            if (stops.any { distanceM(p, it.lat, it.lon) <= reach }) run += p
+            else {
+                if (run.size >= 2) out += run
+                run = mutableListOf()
+            }
+        }
+        if (run.size >= 2) out += run
+    }
+    return out
+}

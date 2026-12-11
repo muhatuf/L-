@@ -24,6 +24,9 @@ expect fun mapsSearchUrl(query: String): String
 
 expect fun deviceLanguageIsFrench(): Boolean
 
+/** On Wi-Fi or another network that costs nothing per megabyte; false on mobile data or offline. */
+expect suspend fun onUnmeteredNetwork(): Boolean
+
 data class LatLon(val lat: Double, val lon: Double)
 
 /** One position for the whole app, so every screen benefits from the first fix. */

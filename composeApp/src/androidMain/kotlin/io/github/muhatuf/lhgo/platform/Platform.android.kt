@@ -2,6 +2,8 @@ package io.github.muhatuf.lhgo.platform
 
 import kotlin.math.roundToInt
 import androidx.compose.runtime.rememberUpdatedState
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.media.ExifInterface
 import android.graphics.Matrix
@@ -55,6 +57,13 @@ import kotlinx.datetime.plus
 object AndroidApp {
     lateinit var context: Context
 }
+
+actual suspend fun onUnmeteredNetwork(): Boolean = runCatching {
+    val cm = AndroidApp.context.getSystemService(ConnectivityManager::class.java)
+    val caps = cm?.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+}.getOrDefault(false)
 
 actual fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
     install(HttpTimeout) { requestTimeoutMillis = 25_000; connectTimeoutMillis = 10_000 }

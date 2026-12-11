@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -36,6 +37,7 @@ import io.github.muhatuf.lhgo.data.MapStyles
 import io.github.muhatuf.lhgo.data.Repo
 import io.github.muhatuf.lhgo.i18n.t
 import io.github.muhatuf.lhgo.platform.LatLon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -138,13 +140,14 @@ fun CityMap(
         styles = withTimeoutOrNull(2_000) { runCatching { Repo.settings().value.mapStyle }.getOrNull() } ?: MapStyles()
     }
     var failed by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(false) }
+    var kick by remember { mutableIntStateOf(0) }
     var attempt by remember { mutableIntStateOf(0) }
 
-    Box(modifier.background(if (dark) Color(0xFF1C1F24) else Color(0xFFEDEBE6))) {
+    Box(modifier.background(if (dark) Color(0xFF1C1F24) else Color(0xFFEDEBE6)).drawBehind { kick }) {
         val s = styles
         if (s != null) {
-            val url = (if (dark) s.dark else s.light).takeIf { it.startsWith("https://") }
-                ?: if (dark) MapStyles.DARK else MapStyles.LIGHT
+            val url = s.url(dark)
             val points = remember(markers) { GeoJsonData.JsonString(geoJson(markers)) }
             val route = remember(lines) { GeoJsonData.JsonString(linesJson(lines)) }
             val here = remember(me) { GeoJsonData.JsonString(geoJson(listOfNotNull(me?.let { MapMarker("me", it.lat, it.lon, Color.Unspecified) }))) }
@@ -164,8 +167,8 @@ fun CityMap(
                         pick(id)
                         if (id != null) ClickResult.Consume else ClickResult.Pass
                     },
-                    onMapLoadFailed = { failed = true },
-                    onMapLoadFinished = { failed = false },
+                    onMapLoadFailed = { failed = true; settled = true },
+                    onMapLoadFinished = { failed = false; settled = true },
                 ) {
                     // The route first: everything else is drawn over it.
                     LineLayer(
@@ -221,6 +224,17 @@ fun CityMap(
                         radius = const(8.dp),
                         strokeColor = const(Color.White), strokeWidth = const(3.dp),
                     )
+                }
+                // MapLibre's drawing surface is made at the window's first redraw after the map
+                // joins it. A screen where nothing else moves (offline, no location) may not redraw
+                // for minutes, leaving the map blank: redraw a few times until it says it loaded.
+                LaunchedEffect(Unit) {
+                    settled = false
+                    repeat(24) {
+                        if (settled) return@LaunchedEffect
+                        delay(250)
+                        kick++
+                    }
                 }
             }
         }

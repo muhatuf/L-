@@ -465,6 +465,8 @@ fun EscaleScreen(bottomPadding: PaddingValues, onBack: () -> Unit, onTrail: (Tra
                     }
                 }
             }
+            // No roaming ashore: the map and the audio tours, kept on the phone before landing.
+            item { io.github.muhatuf.lhgo.ui.map.OfflineMapCard() }
             val p = places
             if (p == null) { item { Loading() }; return@LazyColumn }
             // Keep 45 minutes in hand to get back to the ship.

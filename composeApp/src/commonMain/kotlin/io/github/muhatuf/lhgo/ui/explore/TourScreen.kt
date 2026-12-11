@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -76,6 +77,7 @@ import io.github.muhatuf.lhgo.data.arrival
 import io.github.muhatuf.lhgo.data.chapters
 import io.github.muhatuf.lhgo.data.stepOf
 import io.github.muhatuf.lhgo.data.stopKey
+import io.github.muhatuf.lhgo.data.trimRoute
 import io.github.muhatuf.lhgo.i18n.LocalFrench
 import io.github.muhatuf.lhgo.i18n.t
 import io.github.muhatuf.lhgo.platform.KeepScreenOn
@@ -89,6 +91,7 @@ import io.github.muhatuf.lhgo.ui.components.ErrorState
 import io.github.muhatuf.lhgo.ui.components.Loading
 import io.github.muhatuf.lhgo.ui.map.CityMap
 import io.github.muhatuf.lhgo.ui.map.MIN_ZOOM
+import io.github.muhatuf.lhgo.ui.map.OfflineMapChip
 import io.github.muhatuf.lhgo.ui.map.MapMarker
 import io.github.muhatuf.lhgo.ui.map.position
 import io.github.muhatuf.lhgo.ui.theme.Escale
@@ -183,7 +186,9 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
         state.arrive(i)
     }
 
-    val route = remember(trail) { trail.parts.map { part -> part.filter { it.size >= 2 }.map { LatLon(it[0], it[1]) } } }
+    val route = remember(trail, stops) {
+        trimRoute(trail.parts.map { part -> part.filter { it.size >= 2 }.map { LatLon(it[0], it[1]) } }, stops.map { LatLon(it.lat, it.lon) })
+    }
 
     Column(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(220.dp)) {
@@ -321,12 +326,18 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
                     Icon(Icons.Rounded.SkipNext, t("Suivant", "Next"))
                 }
             }
-            FilterChip(
-                selected = state.oneGo, onClick = { state.chooseOneGo(!state.oneGo) },
-                label = { Text(t("Écouter d'une traite", "Listen in one go")) },
-                leadingIcon = { Icon(if (state.oneGo) Icons.Rounded.Check else Icons.Rounded.Headphones, null, Modifier.size(18.dp)) },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                FilterChip(
+                    selected = state.oneGo, onClick = { state.chooseOneGo(!state.oneGo) },
+                    label = { Text(t("Écouter d'une traite", "Listen in one go")) },
+                    leadingIcon = { Icon(if (state.oneGo) Icons.Rounded.Check else Icons.Rounded.Headphones, null, Modifier.size(18.dp)) },
+                )
+                // Ashore without roaming, the map goes on working too.
+                OfflineMapChip()
+            }
             Spacer(Modifier.height(bottomPadding.calculateBottomPadding()))
         }
     }

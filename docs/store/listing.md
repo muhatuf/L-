@@ -46,6 +46,7 @@ HAVRAIS
 PRATIQUE
 • Les numéros d'urgence en un geste
 • Le défibrillateur, les toilettes, le parc ou l'aire de jeux le plus proche
+• La carte hors ligne : le plan du Havre gardé sur le téléphone (22 Mo), pour la carte, les balades et les visites audio sans connexion — idéal en escale sans forfait. Elle se met à jour toute seule en Wi-Fi
 
 Sans publicité, sans pistage, et sans compte (sauf pour publier vos photos). En français et en anglais.
 
@@ -65,7 +66,7 @@ GO OUT — the full agenda, with any event one tap from your calendar; audio gui
 
 LOCALS — stories and photos from people who live here, with one-tap reporting.
 
-ESSENTIALS — emergency numbers in one tap, the nearest defibrillator, toilets, park or playground.
+ESSENTIALS — emergency numbers in one tap, the nearest defibrillator, toilets, park or playground; and the offline map: Le Havre kept on your phone (22 MB), so the map, the walks and the audio tours work with no connection — ideal ashore without roaming. It updates itself on Wi-Fi.
 
 No ads, no tracking, and no account needed (except to post your photos). French and English.
 
