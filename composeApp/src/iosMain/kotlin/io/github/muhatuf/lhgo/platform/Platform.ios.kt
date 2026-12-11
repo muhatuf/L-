@@ -73,7 +73,6 @@ import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
-import platform.Network.nw_interface_type_wifi
 import platform.Network.nw_path_get_status
 import platform.Network.nw_path_is_constrained
 import platform.Network.nw_path_is_expensive
@@ -82,7 +81,6 @@ import platform.Network.nw_path_monitor_set_queue
 import platform.Network.nw_path_monitor_set_update_handler
 import platform.Network.nw_path_monitor_start
 import platform.Network.nw_path_status_satisfied
-import platform.Network.nw_path_uses_interface_type
 import platform.posix.memcpy
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -140,8 +138,8 @@ private object NetPath {
         val m = monitor
         nw_path_monitor_set_update_handler(m) { path ->
             val up = nw_path_get_status(path) == nw_path_status_satisfied
-            unmetered = up && (nw_path_uses_interface_type(path, nw_interface_type_wifi) ||
-                !(nw_path_is_expensive(path) || nw_path_is_constrained(path)))
+            // Expensive: mobile data, or Wi-Fi from a phone's hotspot. Constrained: Low Data Mode.
+            unmetered = up && !nw_path_is_expensive(path) && !nw_path_is_constrained(path)
             known = true
         }
         nw_path_monitor_set_queue(m, dispatch_get_main_queue())
