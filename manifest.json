@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-12T10:28+01:00",
+  "schema": 1,
+  "files": {
+    "pulse.json": {
+      "bytes": 16034,
+      "generated_at": "2026-12-12T10:28+01:00",
+      "built_at": "2026-12-12T10:28+01:00"
+    },
+    "events.json": {
+      "bytes": 374264,
+      "generated_at": null,
+      "built_at": "2026-12-12T10:28+01:00"
+    },
+    "places.json": {
+      "bytes": 587173,
+      "generated_at": "2026-12-12T10:25+01:00",
+      "built_at": "2026-12-12T10:28+01:00"
+    },
+    "guide.json": {
+      "bytes": 580015,
+      "generated_at": "2026-12-12T10:27+01:00",
+      "built_at": "2026-12-12T10:28+01:00"
+    },
+    "ferries.json": {
+      "bytes": 4249,
+      "generated_at": "2026-12-12T10:25+01:00",
+      "built_at": "2026-12-12T10:28+01:00"
+    },
+    "transit/network.json": {
+      "bytes": 104793,
+      "generated_at": "2026-12-12T10:25+01:00",
+      "built_at": "2026-12-12T10:28+01:00"
+    }
+  }
+}
