@@ -164,7 +164,10 @@ fun DiscoverScreen(contentPadding: PaddingValues, onMap: (String) -> Unit = {}, 
     var group by remember { mutableStateOf("see") }
     var kind by remember { mutableStateOf<String?>(null) }
     var openNow by remember { mutableStateOf(false) }
-    var accessibleOnly by remember { mutableStateOf(io.github.muhatuf.lhgo.data.Accessibility.enabled) }
+    // Off to start with, even in accessibility mode: few places are marked either way, and an
+    // unmarked place is not an inaccessible one. The mode puts the marked ones first instead.
+    var accessibleOnly by remember { mutableStateOf(false) }
+    val accessibleFirst = io.github.muhatuf.lhgo.data.Accessibility.enabled
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(attempt) {
@@ -220,11 +223,9 @@ fun DiscoverScreen(contentPadding: PaddingValues, onMap: (String) -> Unit = {}, 
         val all = places
         when {
             all != null -> {
-                val q = query.trim().lowercase()
-                val inGroup = if (q.isNotEmpty()) all.filter { p ->
-                    p.name.lowercase().contains(q) || p.cuisine.any { it.contains(q) || cuisineLabel(it, fr).contains(q) } ||
-                        kindLabel(p.kind, fr).lowercase().contains(q)
-                } else all.filter { it.group == group }
+                val q = searchable(query)
+                val inGroup = if (q.isNotEmpty()) all.filter { p -> placeMatches(p, q, fr) }
+                else all.filter { it.group == group }
                 val kinds = inGroup.map { it.kind }.distinct()
                 if (q.isEmpty() && kinds.size > 1) item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,10 +248,12 @@ fun DiscoverScreen(contentPadding: PaddingValues, onMap: (String) -> Unit = {}, 
                     .filter { !openNow || it.openState() is OpenState.Open }
                     .filter { !accessibleOnly || "wheelchair" in it.tags }
                 val shown = matching.sortedWith(
-                    // Sights: curated monuments (photo, description) before raw map
-                    // points such as private galleries; everything else by distance.
-                    if (group == "see" && q.isEmpty()) compareBy({ it.source != "ot" }, { distanceM(here, it.lat, it.lon) })
-                    else compareBy { distanceM(here, it.lat, it.lon) }
+                    // Accessibility mode: places marked wheelchair-accessible first. Sights: curated
+                    // monuments (photo, description) before raw map points such as private
+                    // galleries; everything else by distance.
+                    compareBy<GuidePlace>({ accessibleFirst && "wheelchair" !in it.tags })
+                        .thenBy { group == "see" && q.isEmpty() && it.source != "ot" }
+                        .thenBy { distanceM(here, it.lat, it.lon) }
                 ).take(80)
                 item {
                     Text(
@@ -356,3 +359,30 @@ private fun PlaceRow(p: GuidePlace, here: LatLon, onClick: () -> Unit) {
         }
     }
 }
+
+/** [text] for searching: lower case, without accents, one kind of apostrophe and space. */
+internal fun searchable(text: String): String {
+    val out = StringBuilder()
+    for (c in text.trim().lowercase()) when (c) {
+        'à', 'â', 'ä', 'á', 'ã' -> out.append('a')
+        'é', 'è', 'ê', 'ë' -> out.append('e')
+        'î', 'ï', 'í', 'ì' -> out.append('i')
+        'ô', 'ö', 'ó', 'ò', 'õ' -> out.append('o')
+        'ù', 'û', 'ü', 'ú' -> out.append('u')
+        'ÿ' -> out.append('y')
+        'ç' -> out.append('c')
+        'ñ' -> out.append('n')
+        'œ' -> out.append("oe")
+        'æ' -> out.append("ae")
+        '’', '‘', '`', '´' -> out.append('\'')
+        '-', '_', '\u00a0' -> out.append(' ')
+        else -> out.append(c)
+    }
+    return out.toString().replace(Regex(" +"), " ")
+}
+
+/** Whether [p] answers the search [q] (already [searchable]): its name, street, kind or cuisine. */
+internal fun placeMatches(p: GuidePlace, q: String, fr: Boolean): Boolean =
+    searchable(p.name).contains(q) || searchable(p.address).contains(q) ||
+        searchable(kindLabel(p.kind, fr)).contains(q) ||
+        p.cuisine.any { searchable(it).contains(q) || searchable(cuisineLabel(it, fr)).contains(q) }

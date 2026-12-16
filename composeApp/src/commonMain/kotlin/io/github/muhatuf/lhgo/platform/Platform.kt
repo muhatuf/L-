@@ -36,11 +36,23 @@ object SharedLocation {
 }
 
 class LocationState(
-    /** Null until we have a fix (or forever, if the user said no). */
-    val position: LatLon?,
+    fix: LatLon?,
     val permissionGranted: Boolean,
     val request: () -> Unit,
-)
+) {
+    /**
+     * Where the person is: null until we have a fix (or forever, if they said
+     * no), and while they are far from Le Havre, planning a visit from home:
+     * screens then measure from the town hall rather than from another city.
+     */
+    val position: LatLon? = fix?.takeIf { nearLeHavre(it) }
+}
+
+/** How far from the town hall a position still counts as being in Le Havre. */
+const val NEAR_LE_HAVRE_M = 50_000.0
+
+fun nearLeHavre(p: LatLon): Boolean =
+    io.github.muhatuf.lhgo.util.distanceM(io.github.muhatuf.lhgo.util.CITY_CENTRE, p.lat, p.lon) <= NEAR_LE_HAVRE_M
 
 @Composable
 expect fun rememberLocationState(): LocationState
