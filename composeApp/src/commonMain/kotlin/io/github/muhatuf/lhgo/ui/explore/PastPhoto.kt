@@ -57,6 +57,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import io.github.muhatuf.lhgo.ui.theme.Escale
 
 /** The last few pictures decoded, so stepping back and forth along a tour doesn't decode them again. */
 private val decoded = LinkedHashMap<String, ImageBitmap>()
@@ -106,9 +112,12 @@ fun PastThumb(photo: PastPhoto, onOpen: () -> Unit, modifier: Modifier = Modifie
     }
 }
 
-/** [photo] on the whole screen, to pinch closer, with its story and where it comes from. */
+/**
+ * [photo] on the whole screen, to pinch closer, with its story and where it
+ * comes from; [onRetake], when given, offers to take the same view today.
+ */
 @Composable
-fun PastViewer(photo: PastPhoto, onClose: () -> Unit) {
+fun PastViewer(photo: PastPhoto, onRetake: (() -> Unit)? = null, onClose: () -> Unit) {
     val fr = LocalFrench.current
     val uri = LocalUriHandler.current
     val image = rememberPastImage(photo)
@@ -163,6 +172,15 @@ fun PastViewer(photo: PastPhoto, onClose: () -> Unit) {
                 modifier = Modifier.statusBarsPadding().padding(8.dp)
                     .background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50)),
             ) { Icon(Icons.Rounded.Close, t("Fermer", "Close"), tint = Color.White) }
+            if (onRetake != null) Button(
+                onClick = onRetake,
+                colors = ButtonDefaults.buttonColors(containerColor = Escale, contentColor = Color.White),
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+            ) {
+                Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(t("Refaire la photo", "Retake it today"))
+            }
         }
     }
 }

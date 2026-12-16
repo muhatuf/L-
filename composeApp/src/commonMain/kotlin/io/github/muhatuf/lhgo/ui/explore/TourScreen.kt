@@ -116,6 +116,7 @@ import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.tan
+import io.github.muhatuf.lhgo.ui.postcard.ThenNowDialog
 
 /*
  * An audio tour of a heritage trail: the route on a map, and the story of
@@ -175,6 +176,7 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
     // The same places before the war, and the 1950s aerial photographs over the map.
     val past by produceState(emptyList<PastPhoto>()) { value = PastPhotos.all() }
     var viewing by remember { mutableStateOf<PastPhoto?>(null) }
+    var retaking by remember { mutableStateOf<PastPhoto?>(null) }   // Then & Now, over the tour
     var aerial by remember { mutableStateOf(false) }
 
     // Away from the trail, the stories play back to back; on it, each waits for its stop.
@@ -356,7 +358,8 @@ private fun TourPlayer(trail: Trail, tour: Tour, stops: List<Place>, bottomPaddi
     }
 
     if (finished) TrailFinishedDialog(trail, stops.size) { finished = false }
-    viewing?.let { PastViewer(it) { viewing = null } }
+    viewing?.let { v -> PastViewer(v, onRetake = { retaking = v; viewing = null }) { viewing = null } }
+    retaking?.let { ThenNowDialog(it) { retaking = null } }
 }
 
 /** A chapter's text, the sentence being read ([lit]) highlighted and kept in view. */

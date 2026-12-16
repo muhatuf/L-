@@ -62,6 +62,13 @@ expect fun rememberAddToCalendar(): (io.github.muhatuf.lhgo.data.CalendarEntry) 
 /** The picture as PNG bytes. */
 expect fun androidx.compose.ui.graphics.ImageBitmap.encodePng(): ByteArray
 
+/** The picture as JPEG bytes (for photos: far smaller than PNG). */
+expect fun androidx.compose.ui.graphics.ImageBitmap.encodeJpeg(quality: Int): ByteArray
+
+/** Shares JPEG pictures, in this order, with [text] alongside for the apps that take both. */
+@Composable
+expect fun rememberShareJpegs(): (jpegs: List<ByteArray>, text: String) -> Unit
+
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
@@ -85,6 +92,13 @@ internal fun qualitiesFrom(start: Int): List<Int> = (listOf(start) + listOf(75, 
 /** Opens the system photo picker for up to [max] photos; delivers them in order (empty if cancelled). */
 @Composable
 expect fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit): () -> Unit
+
+/**
+ * Opens the camera for one photo, delivered like a picked one (null if the
+ * person cancels). Null when the phone has no camera.
+ */
+@Composable
+expect fun rememberCamera(onResult: (PickedPhoto?) -> Unit): (() -> Unit)?
 
 /** Whether this build can post background alerts (Android only for now). */
 expect val notificationsSupported: Boolean

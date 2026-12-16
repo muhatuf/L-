@@ -38,6 +38,8 @@ SORTIR
 • L'agenda complet : concerts, expos, spectacles, festivals, brocantes — à ajouter à votre agenda en un geste
 • Les visites audio guidées : l'histoire de chaque étape, racontée à voix haute dès que vous arrivez, sans connexion, en français ou en anglais (centre Perret classé à l'UNESCO, front de mer jusqu'au cap de la Hève)
 • Le Havre d'autrefois : sur les visites audio, une photo, une carte postale ou un tableau d'avant-guerre à de nombreuses étapes ; sur la carte, les photos aériennes des années 1950 à faire glisser sur le plan d'aujourd'hui
+• Avant / Maintenant : refaites la photo d'autrefois au même endroit, comparez-les avec un curseur et partagez-les côte à côte
+• Cartes postales : votre photo devient une vraie carte postale — « Bons baisers du Havre » devant, votre mot au dos, la météo et la marée du jour sur le cachet — à envoyer par WhatsApp, SMS ou e-mail
 • Les circuits officiels du patrimoine : cochez les étapes, gagnez le badge de chaque circuit
 • Le Mode Escale pour les croisiéristes : un programme selon l'heure du retour à bord
 
@@ -63,9 +65,11 @@ NOW — hourly weather, rain over the next two hours with an alert when it's com
 
 MOVE — live LiA departures around you, a live map of buses, trams, stops and places, Voi bikes and scooters nearby, the cheapest fuel, car parks, EV chargers, Le Havre ⇄ Portsmouth sailings.
 
-GO OUT — the full agenda, with any event one tap from your calendar; audio guided tours that tell each stop's story aloud as you arrive, offline, in French or English (Perret's UNESCO-listed centre, and the seafront out to the Cap de la Hève), with pre-war photos, postcards and paintings at many stops; 1950s aerial photos to slide over today's map; the official heritage trails, where you tick off the stops and earn each trail's badge; and Port of Call mode for cruise passengers.
+GO OUT — the full agenda, with any event one tap from your calendar; audio guided tours that tell each stop's story aloud as you arrive, offline, in French or English (Perret's UNESCO-listed centre, and the seafront out to the Cap de la Hève), with pre-war photos, postcards and paintings at many stops — retake the old view today and share the two side by side; 1950s aerial photos to slide over today's map; the official heritage trails, where you tick off the stops and earn each trail's badge; and Port of Call mode for cruise passengers.
 
 LOCALS — stories and photos from people who live here, with one-tap reporting.
+
+POSTCARDS — turn your photo into a real postcard: "Greetings from Le Havre" on the front, your words on the back, the day's weather and tide on the postmark; send it by WhatsApp, text or e-mail.
 
 ESSENTIALS — emergency numbers in one tap, the nearest defibrillator, toilets, park or playground; and the offline map: Le Havre kept on your phone (22 MB), so the map, the walks and the audio tours work with no connection — ideal ashore without roaming. It updates itself on Wi-Fi.
 

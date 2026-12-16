@@ -68,6 +68,15 @@ import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
+import platform.UIKit.UIImagePickerController
+import platform.UIKit.UIImagePickerControllerDelegateProtocol
+import platform.UIKit.UIImagePickerControllerOriginalImage
+import platform.UIKit.UIImagePickerControllerSourceType
+import platform.UIKit.UINavigationControllerDelegateProtocol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import platform.UIKit.UIViewController
 import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
@@ -230,6 +239,19 @@ actual fun rememberShareImage(): (ByteArray, String) -> Unit = remember {
     }
 }
 
+@Composable
+actual fun rememberShareJpegs(): (List<ByteArray>, String) -> Unit = remember {
+    { jpegs: List<ByteArray>, text: String ->
+        val top = topController()
+        val images = jpegs.mapNotNull { UIImage.imageWithData(it.toNSData()) }
+        if (top != null && images.isNotEmpty()) {
+            val sheet = UIActivityViewController(activityItems = images + text, applicationActivities = null)
+            sheet.popoverPresentationController?.sourceView = top.view
+            top.presentViewController(sheet, animated = true, completion = null)
+        }
+    }
+}
+
 // ---------------------------------------------------------------- calendar
 
 /**
@@ -285,6 +307,9 @@ actual fun rememberAddToCalendar(): (CalendarEntry) -> Boolean = remember {
 
 actual fun ImageBitmap.encodePng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes ?: ByteArray(0)
+
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray =
+    Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, quality)?.bytes ?: ByteArray(0)
 
 /** iOS has no system back button; screens show their own back arrow. */
 @Composable
@@ -369,6 +394,39 @@ actual fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit):
             config.filter = PHPickerFilter.imagesFilter
             config.selectionLimit = limit.value.coerceAtLeast(1).toLong()
             val picker = PHPickerViewController(configuration = config)
+            picker.delegate = delegate
+            topController()?.presentViewController(picker, animated = true, completion = null)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- camera
+
+private class CameraDelegate(private val onResult: (PickedPhoto?) -> Unit) : NSObject(),
+    UIImagePickerControllerDelegateProtocol, UINavigationControllerDelegateProtocol {
+    override fun imagePickerController(picker: UIImagePickerController, didFinishPickingMediaWithInfo: Map<Any?, *>) {
+        val image = didFinishPickingMediaWithInfo[UIImagePickerControllerOriginalImage] as? UIImage
+        picker.dismissViewControllerAnimated(true, null)
+        // Turning a full-size photo into a JPEG takes a moment: off the main thread, like the picker's.
+        MainScope().launch { onResult(withContext(Dispatchers.Default) { image?.let { prepare(it) } }) }
+    }
+
+    override fun imagePickerControllerDidCancel(picker: UIImagePickerController) {
+        picker.dismissViewControllerAnimated(true, null)
+        onResult(null)
+    }
+}
+
+@Composable
+actual fun rememberCamera(onResult: (PickedPhoto?) -> Unit): (() -> Unit)? {
+    val latest = rememberUpdatedState(onResult)
+    val delegate = remember { CameraDelegate { latest.value(it) } }   // the picker holds it weakly
+    val camera = UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypeCamera
+    if (!UIImagePickerController.isSourceTypeAvailable(camera)) return null
+    return remember {
+        {
+            val picker = UIImagePickerController()
+            picker.sourceType = camera
             picker.delegate = delegate
             topController()?.presentViewController(picker, animated = true, completion = null)
         }

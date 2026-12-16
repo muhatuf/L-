@@ -48,7 +48,7 @@ import io.github.muhatuf.lhgo.ui.theme.Manche
 /**
  * Where a task leads: a tab ("now", "move", "discover", "essentials"), a tab
  * of Sortir ("explore:0" agenda, ":1" walks, ":2" locals) or a page ("tides",
- * "evening", "escale", "map", "map:1950").
+ * "evening", "escale", "postcard", "map", "map:1950").
  */
 private class Task(val emoji: String, val what: String, val how: String, val go: String)
 
@@ -66,6 +66,9 @@ private fun groups(): List<Group> = listOf(
         Task("🌙", t("…une idée pour ce soir", "…find something for tonight"),
             t("Les sorties du soir et les restos ouverts, sur une seule page.",
               "Tonight's events and the restaurants still open, on one page."), "evening"),
+        Task("📮", t("…envoyer une carte postale", "…send a postcard"),
+            t("Votre photo devient une carte postale : votre mot au dos, la météo et la marée du jour sur le cachet.",
+              "Your photo becomes a postcard: your words on the back, the day's weather and tide on the postmark."), "postcard"),
     )),
     Group(1, t("Bouger", "Move"), listOf(
         Task("🚌", t("…prendre le bus ou le tram", "…catch a bus or tram"),
@@ -91,8 +94,8 @@ private fun groups(): List<Group> = listOf(
             t("Balades → Visites audio. Lancez-la et marchez : chaque histoire démarre à votre arrivée, même sans connexion.",
               "Walks → Audio tours. Start it and walk: each story begins as you arrive, even offline."), "explore:1"),
         Task("🕰️", t("…voir Le Havre d'autrefois", "…see Le Havre in the past"),
-            t("Sur la carte, touchez « 1950 ». Pendant les visites audio, touchez la photo « Autrefois ».",
-              "On the map, tap \"1950\". During the audio tours, tap the \"Back then\" picture."), "map:1950"),
+            t("Sur la carte, touchez « 1950 ». Pendant les visites audio, touchez la photo « Autrefois », puis « Refaire la photo » pour la comparer à la vôtre.",
+              "On the map, tap \"1950\". During the audio tours, tap the \"Back then\" picture, then \"Retake it today\" to compare it with yours."), "map:1950"),
         Task("🚢", t("…profiter d'une escale", "…make the most of a cruise stop"),
             t("Le Mode Escale vous fait un programme selon votre heure de retour à bord.",
               "Port of Call mode plans your day around your all-aboard time."), "escale"),

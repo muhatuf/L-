@@ -204,6 +204,35 @@ actual fun rememberAddToCalendar(): (CalendarEntry) -> Boolean {
 actual fun ImageBitmap.encodePng(): ByteArray =
     ByteArrayOutputStream().use { out -> asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out); out.toByteArray() }
 
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray =
+    ByteArrayOutputStream().use { out -> asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, quality, out); out.toByteArray() }
+
+@Composable
+actual fun rememberShareJpegs(): (List<ByteArray>, String) -> Unit {
+    val ctx = LocalContext.current
+    return remember(ctx) {
+        { jpegs: List<ByteArray>, text: String ->
+            // New names each time, so no app shows a picture it kept from an earlier share.
+            val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+            dir.listFiles { f -> f.name.startsWith("LH-GO-") }?.forEach { it.delete() }
+            val stamp = System.currentTimeMillis()
+            val uris = jpegs.mapIndexed { i, bytes ->
+                val file = File(dir, "LH-GO-$stamp-${i + 1}.jpg").apply { writeBytes(bytes) }
+                FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+            }
+            if (uris.isNotEmpty()) {
+                val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+                else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                send.type = "image/jpeg"
+                send.putExtra(Intent.EXTRA_TEXT, text)
+                send.clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ctx.startActivity(Intent.createChooser(send, null))
+            }
+        }
+    }
+}
+
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
 
@@ -230,6 +259,36 @@ actual fun rememberPhotoPicker(max: Int, onResult: (List<PickedPhoto>) -> Unit):
         {
             val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             if (max <= 1) single.launch(request) else multi.launch(request)
+        }
+    }
+}
+
+/**
+ * The camera app of the phone, writing its photo into a file of ours (handed
+ * over through the FileProvider: no camera permission needed).
+ */
+@Composable
+actual fun rememberCamera(onResult: (PickedPhoto?) -> Unit): (() -> Unit)? {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latest = rememberUpdatedState(onResult)
+    val file = remember(ctx) { File(File(ctx.cacheDir, "camera").apply { mkdirs() }, "photo.jpg") }
+    val uri = remember(file) { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file) }
+    val contract = remember { ActivityResultContracts.TakePicture() }
+    val launcher = rememberLauncherForActivityResult(contract) { taken ->
+        if (!taken) latest.value(null)
+        else scope.launch {
+            val photo = withContext(Dispatchers.Default) { runCatching { preparePhoto(ctx, uri) }.getOrNull() }
+            file.delete()
+            latest.value(photo)
+        }
+    }
+    val hasCamera = remember(ctx) { ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    if (!hasCamera) return null
+    return remember(launcher) {
+        {
+            file.delete()
+            if (runCatching { launcher.launch(uri) }.isFailure) latest.value(null)
         }
     }
 }

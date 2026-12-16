@@ -45,7 +45,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
         NSLocationWhenInUseUsageDescription: "LH GO utilise votre position pour afficher les arrêts, défibrillateurs et services les plus proches de vous. / LH GO uses your location to show the nearest stops, defibrillators and services."
-        NSPhotoLibraryUsageDescription: "Pour joindre une photo à votre histoire. / To attach a photo to your story."
+        NSPhotoLibraryUsageDescription: "Pour joindre une photo à votre histoire ou en faire une carte postale. / To attach a photo to your story or turn it into a postcard."
+        NSCameraUsageDescription: "Pour prendre la photo de votre carte postale, ou la même vue qu'une photo d'autrefois. Elle reste sur votre téléphone tant que vous ne la partagez pas. / To take the photo for your postcard, or the same view as an old picture. It stays on your phone until you share it."
         NSCalendarsWriteOnlyAccessUsageDescription: "Pour ajouter à votre agenda l'événement que vous choisissez. / To add the event you pick to your calendar."
         NSCalendarsUsageDescription: "Pour ajouter à votre agenda l'événement que vous choisissez. / To add the event you pick to your calendar."
         LSApplicationQueriesSchemes: [tel, maps]

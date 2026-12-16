@@ -125,6 +125,10 @@ import kotlin.time.Instant
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import io.github.muhatuf.lhgo.ui.postcard.drawHarbour
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,6 +140,7 @@ fun NowScreen(
     onEvening: () -> Unit = {},
     onRainy: () -> Unit = {},
     onTide: () -> Unit = {},
+    onPostcard: () -> Unit = {},
 ) {
     var data by remember { mutableStateOf<Loaded<Pulse>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -209,6 +214,7 @@ fun NowScreen(
                 }
             }
             daily?.let { d -> item(key = "daily-photo") { DailyPhotoCard(d) { community.post(d.story) } } }
+            item(key = "postcard") { PostcardInvite(onPostcard) }
             if (pulse != null) {
                 if (pulse.liaAlerts.isNotEmpty()) item { AlertsCard(pulse) }
                 item { AirAndFerry(pulse) }
@@ -628,6 +634,28 @@ private fun DailyPhotoCard(d: DailyPhoto, onOpen: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** "A postcard from Le Havre": opens the postcard maker (PostcardScreen.kt). */
+@Composable
+private fun PostcardInvite(onOpen: () -> Unit) {
+    LCard(onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(width = 50.dp, height = 62.dp).clip(RoundedCornerShape(6.dp))) {
+                drawHarbour(Rect(Offset.Zero, size))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("Une carte postale du Havre", "A postcard from Le Havre"), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    t("Votre photo en vraie carte postale, avec la météo et la marée du jour sur le cachet.",
+                      "Your photo as a real postcard, with the day's weather and tide on the postmark."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

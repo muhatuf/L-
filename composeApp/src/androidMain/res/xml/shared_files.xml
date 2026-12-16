@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the FileProvider may hand out: only pictures the app made to share. -->
+<!-- What the FileProvider may hand out: pictures the app made to share, and the camera's photo. -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <!-- Where the camera app writes the photo for a postcard or a then-and-now. -->
+    <cache-path name="camera" path="camera/" />
 </paths>

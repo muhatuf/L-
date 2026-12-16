@@ -69,6 +69,7 @@ private sealed interface Detail {
     data object Tides : Detail
     data class MapPage(val layer: String, val past: Boolean = false) : Detail
     data object Guide : Detail
+    data object Postcard : Detail
     data object Escale : Detail
     data object Compose : Detail
     data object Account : Detail
@@ -125,6 +126,7 @@ fun App(start: String? = null) {
                     "tides" -> push(Detail.Tides)
                     "evening" -> push(Detail.Evening)
                     "escale" -> push(Detail.Escale)
+                    "postcard" -> push(Detail.Postcard)
                     "map" -> push(Detail.MapPage("transit"))
                     "map:1950" -> push(Detail.MapPage("see", past = true))
                     else -> {
@@ -178,6 +180,7 @@ fun App(start: String? = null) {
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
                     is Detail.MapPage -> io.github.muhatuf.lhgo.ui.map.MapScreen(padding, top.layer, ::pop,
                         onPlace = { push(Detail.PlacePage(it)) }, initialPast = top.past)
+                    Detail.Postcard -> io.github.muhatuf.lhgo.ui.postcard.PostcardScreen(padding, ::pop)
                     Detail.Guide -> GuideScreen(padding, ::pop, onTour = { show("now"); touring = true }, onGo = ::go)
                     Detail.Rainy -> io.github.muhatuf.lhgo.ui.now.RainyScreen(padding, ::pop,
                         onEvent = { push(Detail.EventPage(it)) }, onPlace = { push(Detail.PlacePage(it)) })
@@ -194,6 +197,7 @@ fun App(start: String? = null) {
                             onAgenda = { exploreTab = 0; tab = Tab.EXPLORE },
                             onPlace = { push(Detail.PlacePage(it)) },
                             onEvening = { push(Detail.Evening) },
+                            onPostcard = { push(Detail.Postcard) },
                             onRainy = { push(Detail.Rainy) },
                             onTide = { push(Detail.Tides) })
                         Tab.MOVE -> MoveScreen(padding, onMap = { push(Detail.MapPage("transit")) })

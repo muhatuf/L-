@@ -349,6 +349,8 @@ private val Credits = listOf(
         "Photos, cartes postales et tableaux du domaine public (Library of Congress, Gallica — BnF et Bibliothèque municipale du Havre, Musée Marmottan Monet…) ; autochromes du Musée départemental Albert-Kahn — CC BY-SA 4.0. Via Wikimedia Commons, images réduites ; auteur et source de chacune dans la visite.",
         "The audio tours' pictures of the past",
         "Public-domain photos, postcards and paintings (Library of Congress, Gallica — BnF and Bibliothèque municipale du Havre, Musée Marmottan Monet…); autochromes from the Musée départemental Albert-Kahn — CC BY-SA 4.0. Via Wikimedia Commons, resized; each one's author and source in the tour."),
+    Credit("Polices Big Shoulders et Caveat", "Titres, chiffres et écriture des cartes postales — SIL Open Font License 1.1 · Google Fonts",
+        "Big Shoulders and Caveat typefaces", "Titles, figures and the postcards' handwriting — SIL Open Font License 1.1 · Google Fonts"),
 )
 
 @Composable
